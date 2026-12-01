@@ -13,8 +13,8 @@ const App = () => {
       <Toaster />
       <Routes>
         {/* Public routes */}
-        <Route path="/login" element={<Login mode="login" />} />
-        <Route path="/register" element={<Login mode="register" />} />
+        <Route path="/login/*" element={<Login mode="login" />} />
+        <Route path="/register/*" element={<Login mode="register" />} />
 
         {/* Private rotues */}
         <Route element={<ProtectedRoute />}>
