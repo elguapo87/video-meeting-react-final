@@ -19,7 +19,7 @@ const App = () => {
         {/* Private rotues */}
         <Route element={<ProtectedRoute />}>
           <Route element={<ProtectedLayout />}>
-            <Route path="/" element={<Dashboard />} />
+            <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/sessions" element={<Sessions />} />
           </Route>
           <Route path="/meeting/:meetingId" element={<MeetingRoom />} />
