@@ -8,8 +8,6 @@ import { useUser } from "@clerk/react";
 const Dashboard = () => {
   const { user } = useUser();
 
-  if (!user) return null;
-
   const userName =
     user?.fullName ||
     user?.firstName ||
@@ -28,11 +26,13 @@ const Dashboard = () => {
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setCurrentTime(new Date);
+      setCurrentTime(new Date());
     }, 1000);
 
     return () => clearInterval(timer);
   }, []);
+
+  if (!user) return null;
 
   const handleCreateMeeting = () => {
     setIsCreating(true);
