@@ -41,3 +41,19 @@ export type VideoTileProps = {
     audioEnabled: boolean;
     videoEnabled: boolean;
 };
+
+export type Message = {            
+    id: string;
+    senderId: string;
+    senderName: string;
+    text: string;
+    time: string;
+};
+
+export type ChatPanelProps = {
+    isOpen: boolean;
+    onClose: () => void;
+    messages: Message[]; 
+    onSendMessage: (text: string) => void;
+    currentUser: User;
+}

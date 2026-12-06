@@ -3,6 +3,8 @@ import { dummyMeetingDetails, dummyUser } from "../assets/asset";
 import { useCallback, useState } from "react";
 import useWebRTC from "../hooks/useWebRTC";
 import VideoGrid from "../components/meeting/VideoGrid";
+import { useChat } from "../hooks/useChat";
+import ChatPanel from "../components/meeting/ChatPanel";
 
 const MeetingRoom = () => {
   const { meetingId } = useParams() as { meetingId: string };
@@ -27,6 +29,15 @@ const MeetingRoom = () => {
     toggleVideo,
     endMeeting
   } = useWebRTC({ _roomId: meetingId, user: userData, onMeetingEnded: handleMeetingEnded, _enabled: true });
+
+  // Initialize chat 
+  const {
+    messages,
+    sendMessage,
+    unreadCount,
+    isChatOpen,
+    toggleChat
+  } = useChat({ _roomId: meetingId, user: userData });
 
   const isHost = true;
 
@@ -54,7 +65,7 @@ const MeetingRoom = () => {
       {/* Main content area (video grid  + side panels) */}
       <div className="flex-1 flex overflow-hidden relative">
         {/* Video grid center */}
-        <VideoGrid 
+        <VideoGrid
           localStream={localStream}
           localUser={userData}
           remoteUsers={remoteUsers}
@@ -63,6 +74,13 @@ const MeetingRoom = () => {
         />
 
         {/* In-meeting chat drawer */}
+        <ChatPanel 
+          isOpen={isChatOpen}
+          onClose={toggleChat}
+          messages={messages}
+          onSendMessage={sendMessage}
+          currentUser={userData}
+        />
 
         {/* Participants drawer */}
 
