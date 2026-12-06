@@ -1,0 +1,43 @@
+export type User = {
+    id: string;
+    fullName: string;
+    firstName: string;
+    lastName: string;
+    name: string;
+    primaryEmailAddress: {
+        emailAddress: string
+    };
+    imageUrl: string;
+};
+
+export type WebRTCProps = {
+    _roomId: string;
+    user: User;
+    onMeetingEnded: () => void;
+    _enabled: boolean;
+};
+
+export type RemoteUser = {
+    socketId: string;
+    userId: string;
+    userName: string;
+    stream: MediaStream | null;
+    audioEnabled: boolean;
+    videoEnabled: boolean;
+};
+
+export type VideoGridProps = {
+    localStream: MediaStream | null;
+    localUser: User;
+    remoteUsers: RemoteUser[];
+    audioEnabled: boolean;
+    videoEnabled: boolean;
+};
+
+export type VideoTileProps = {
+    stream: MediaStream | null;
+    name: string;
+    isLocal: boolean;
+    audioEnabled: boolean;
+    videoEnabled: boolean;
+};
