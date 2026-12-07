@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import type { WebRTCProps } from "../types/types";
 import { dummyInitialChatMessages } from "../assets/asset";
 
-export const useChat = ({ _roomId, user }: Pick<WebRTCProps, "_roomId" | "user">) => {
+export const useChat = ({ user }: Pick<WebRTCProps, "_roomId" | "user">) => {
     const [messages, setMessages] = useState(dummyInitialChatMessages);
     const [unreadCount, setUnreadCount] = useState(0);
     const [isChatOpen, setIsChatOpen] = useState(false);

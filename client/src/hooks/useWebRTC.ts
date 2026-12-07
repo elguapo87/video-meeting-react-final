@@ -1,43 +1,87 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { RemoteUser, WebRTCProps } from "../types/types";
+import type { WebRTCProps } from "../types/types";
 import { dummyRemoteParticipants } from "../assets/asset";
 import toast from "react-hot-toast";
 
-const useWebRTC = ({ _roomId, user, onMeetingEnded, _enabled = true }: WebRTCProps) => {
+const useWebRTC = ({ onMeetingEnded }: WebRTCProps) => {
     const [localStream, setLocalStream] = useState<MediaStream | null>(null);
-    const [remoteUsers, setRemoteUsers] = useState<RemoteUser[]>(dummyRemoteParticipants);
+    const remoteUsers = dummyRemoteParticipants;
     const [audioEnabled, setAudioEnabled] = useState(true);
     const [videoEnabled, setVideoEnabled] = useState(true);
 
     const localStreamRef = useRef<MediaStream | null>(null);
 
     // Initialize local camera stream if available in browser
-    const initLocalStream = useCallback(async () => {
-        try {
-            if (navigator?.mediaDevices?.getUserMedia) {
-                const stream = await navigator.mediaDevices.getUserMedia({
-                    video: true,
-                    audio: true
-                });
-                localStreamRef.current = stream;
-                setLocalStream(stream);
-            }
-        } catch (error) {
-            console.log("Mock WebRTC: Running in camera preview fallback mode");
-        }
+    // const initLocalStream = useCallback(async () => {
+    //     try {
+    //         if (navigator?.mediaDevices?.getUserMedia) {
+    //             const stream = await navigator.mediaDevices.getUserMedia({
+    //                 video: true,
+    //                 audio: true
+    //             });
+    //             localStreamRef.current = stream;
+    //             setLocalStream(stream);
+    //         }
+    //     } catch (error) {
+    //         console.log("Mock WebRTC: Running in camera preview fallback mode", error);
+    //     }
 
-        return null;
-    }, []);
+    //     return null;
+    // }, []);
+
+    // useEffect(() => {
+    //     initLocalStream();
+
+    //     return () => {
+    //         if (localStreamRef.current) {
+    //             localStreamRef.current.getTracks().forEach((track) => track.stop());
+    //         }
+    //     }
+    // }, [initLocalStream]);
 
     useEffect(() => {
-        initLocalStream();
+        let cancelled = false;
+
+        const startLocalStream = async () => {
+            try {
+                if (navigator?.mediaDevices?.getUserMedia) {
+                    const stream = await navigator.mediaDevices.getUserMedia({
+                        video: true,
+                        audio: true
+                    });
+
+                    // If the component was unmounted while waiting,
+                    // stop the tracks instead of updating state.
+                    if (cancelled) {
+                        stream.getTracks().forEach((track) => track.stop());
+                        return;
+                    }
+
+                    localStreamRef.current = stream;
+                    setLocalStream(stream);
+                }
+            } catch (error) {
+                if (!cancelled) {
+                    console.log(
+                        "Mock WebRTC: Running in camera preview fallback mode",
+                        error
+                    );
+                }
+            }
+        };
+
+        void startLocalStream();
 
         return () => {
+            cancelled = true;
+
             if (localStreamRef.current) {
                 localStreamRef.current.getTracks().forEach((track) => track.stop());
+                localStreamRef.current = null;
             }
-        }
-    }, [initLocalStream]);
+        };
+    }, []);
+
 
     // Toggle local mic
     const toggleAudio = () => {

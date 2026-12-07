@@ -1,5 +1,7 @@
 // Dummy data & assets for frontend
 
+import type { Session } from "../types/types";
+
 export const dummyUser = {
     id: "user_mock_001",
     fullName: "Alex Rivera",
@@ -21,7 +23,7 @@ export const dummyStats = {
 
 
 
-export const dummySessions = [
+export const dummySessions: Session[] = [
     {
         id: 1,
         meetingId: "qwe-rty-uio",

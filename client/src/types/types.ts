@@ -84,3 +84,54 @@ export type ControlBarProps = {
     onLeave: () => void;
     onEndMeeting: () => void;
 };
+
+// Session types                                             
+export type SessionStatus = "active" | "ended";
+
+export type SessionHost = {
+    id: string;
+    name: string;
+    email: string;
+};
+
+export type SessionParticipant = {
+    user: {
+        id: string;
+        email: string;
+    };
+    name: string;
+    joinedAt: string;
+    leftAt: string | null;
+};
+
+export type SessionMessage = {
+    id: string;
+    senderId: string;
+    senderName: string;
+    text: string;
+    timestamp: string;
+};
+
+export type Session = {
+    id: number;
+    meetingId: string;
+    title: string;
+    status: SessionStatus;
+    createdAt: string;
+    endedAt: string | null;
+    host: SessionHost;
+    participants: SessionParticipant[];
+    messages: SessionMessage[];
+};
+
+export type SessionCardProps = {
+    session: Session;
+    onOpenDetails: (sessionId: number) => void;
+    onRejoin: (meetingId: string) => void;
+};
+
+
+export type SessionDetailModalProps = {
+    session: Session | null;
+    onClose: () => void;
+};

@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import type { ControlBarProps } from '../../types/types'
 import toast from 'react-hot-toast';
 import { CheckIcon, CopyIcon, MessageSquareIcon, MicIcon, MicOffIcon, PhoneOffIcon, UserIcon, VideoIcon, VideoOffIcon } from 'lucide-react';
