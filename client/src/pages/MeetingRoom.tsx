@@ -6,6 +6,8 @@ import VideoGrid from "../components/meeting/VideoGrid";
 import { useChat } from "../hooks/useChat";
 import ChatPanel from "../components/meeting/ChatPanel";
 import ParticipantList from "../components/meeting/ParticipantList";
+import ControlBar from "../components/meeting/ControlBar";
+import toast from "react-hot-toast";
 
 const MeetingRoom = () => {
   const { meetingId } = useParams() as { meetingId: string };
@@ -42,9 +44,16 @@ const MeetingRoom = () => {
 
   const isHost = true;
 
-  const handleLeave = () => { };
+  const handleLeave = () => {
+    toast("You left the meeting");
+    navigate("/dashboard");
+  };
 
-  const handleEndMeeting = () => { };
+  const handleEndMeeting = () => {
+    endMeeting();
+    toast("Meeting ended for all participants");
+    navigate("/dashboard");
+  };
 
   return (
     <div
@@ -75,7 +84,7 @@ const MeetingRoom = () => {
         />
 
         {/* In-meeting chat drawer */}
-        <ChatPanel 
+        <ChatPanel
           isOpen={isChatOpen}
           onClose={toggleChat}
           messages={messages}
@@ -84,7 +93,7 @@ const MeetingRoom = () => {
         />
 
         {/* Participants drawer */}
-        <ParticipantList 
+        <ParticipantList
           isOpen={isParticipantsOpen}
           onClose={() => setIsParticipantsOpen(false)}
           localUser={userData}
@@ -93,9 +102,24 @@ const MeetingRoom = () => {
           remoteUsers={remoteUsers}
           meetingHostId={dummyUser.id}
         />
-
-        {/* Bottom floating control bar */}
       </div>
+      {/* Bottom floating control bar */}
+      <ControlBar
+        roomId={meetingId || dummyMeetingDetails.meetingId}
+        audioEnabled={audioEnabled}
+        videoEnabled={videoEnabled}
+        onToggleAudio={toggleAudio}
+        onToggleVideo={toggleVideo}
+        onToggleChat={toggleChat}
+        onToggleParticipants={() => setIsParticipantsOpen((prev) => !prev)}
+        isChatOpen={isChatOpen}
+        isParticipantsOpen={isParticipantsOpen}
+        unreadCount={unreadCount}
+        participantCount={1 + remoteUsers.length}
+        isHost={isHost}
+        onLeave={handleLeave}
+        onEndMeeting={handleEndMeeting}
+      />
     </div>
   )
 }

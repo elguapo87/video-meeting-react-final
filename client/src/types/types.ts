@@ -67,3 +67,20 @@ export type ParticipantListProps = {
     remoteUsers: RemoteUser[];
     meetingHostId: string;
 };
+
+export type ControlBarProps = {
+    roomId: string
+    audioEnabled: boolean;
+    videoEnabled: boolean;
+    onToggleAudio: () => void;
+    onToggleVideo: () => void;
+    onToggleChat: () => void;
+    onToggleParticipants: () => void;
+    isChatOpen: boolean;
+    isParticipantsOpen: boolean;
+    unreadCount: number;
+    participantCount: number;
+    isHost: boolean;
+    onLeave: () => void;
+    onEndMeeting: () => void;
+};
