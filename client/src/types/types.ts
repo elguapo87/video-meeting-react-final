@@ -42,7 +42,7 @@ export type VideoTileProps = {
     videoEnabled: boolean;
 };
 
-export type Message = {            
+export type Message = {
     id: string;
     senderId: string;
     senderName: string;
@@ -53,7 +53,17 @@ export type Message = {
 export type ChatPanelProps = {
     isOpen: boolean;
     onClose: () => void;
-    messages: Message[]; 
+    messages: Message[];
     onSendMessage: (text: string) => void;
     currentUser: User;
 }
+
+export type ParticipantListProps = {
+    isOpen: boolean;
+    onClose: () => void;
+    localUser: User;
+    localAudio: boolean
+    localVideo: boolean;
+    remoteUsers: RemoteUser[];
+    meetingHostId: string;
+};
