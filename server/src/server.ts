@@ -3,6 +3,8 @@ import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import { initDB } from "./config/db";
+import { handleClerkWebhook } from "./controllers/webhookController";
+import { clerkMiddleware } from "@clerk/express";
 
 dotenv.config();
 
@@ -14,7 +16,12 @@ const allowedOrigins = origins?.split(",").map((origin) => origin.trim()) ?? [];
 
 app.use(cors({ origin: allowedOrigins, credentials: true }));
 app.use(cookieParser());
+
+app.use("/api/clerk", express.raw({ type: "application/json" }), handleClerkWebhook)
+
 app.use(express.json());
+
+app.use(clerkMiddleware);
 
 app.get("/", (req, res) => res.send("API is live"));
 

@@ -1,11 +1,13 @@
 {
   "compilerOptions": {
-    "outDir": "./dist", // Compiled files will go into the 'dist' folder
-    "rootDir": "./src", // Source files will be in the 'src' folder
-    "module": "CommonJS", // Use CommonJS for compatibility
-    "target": "ES6",
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "module": "Node16",
+    "moduleResolution": "Node16",
+    "target": "ES2022",
     "strict": true,
-    "esModuleInterop": true, // Fixes import issues
-    "forceConsistentCasingInFileNames": true
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true
   }
 }

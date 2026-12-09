@@ -19,7 +19,6 @@ export async function initDB() {
                 name VARCHAR(255) NOT NULL,
                 email VARCHAR(255) NOT NULL UNIQUE,
                 image VARCHAR(500),
-                plan VARCHAR(20) DEFAULT 'free',
                 created_at TIMESTAMPTZ DEFAULT NOW(),
                 updated_at TIMESTAMPTZ DEFAULT NOW()
             );
