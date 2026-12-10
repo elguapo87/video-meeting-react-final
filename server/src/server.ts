@@ -5,6 +5,7 @@ import cookieParser from "cookie-parser";
 import { initDB } from "./config/db";
 import { handleClerkWebhook } from "./controllers/webhookController";
 import { clerkMiddleware } from "@clerk/express";
+import meetingRouter from "./routes/meetingRoutes";
 
 dotenv.config();
 
@@ -25,9 +26,9 @@ app.use(clerkMiddleware);
 
 app.get("/", (req, res) => res.send("API is live"));
 
+app.use("/api/meetings", meetingRouter);
+
 const port = Number(process.env.PORT) || 3000;
-
-
 
 async function startServer() {
     try {

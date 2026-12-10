@@ -1,0 +1,349 @@
+import { Request, Response } from "express";
+import { sql } from "../config/db";
+
+const MONTHLY_MEETING_LIMIT = 20;
+
+const generatedMeetingId = () => {
+    const chars = "abcdefghijklmnopqrstuvwxyz";
+
+    const segment = (len: number) => {
+        return Array.from({ length: len }, () =>
+            chars[Math.floor(Math.random() * chars.length)]
+        ).join("");
+    };
+
+    const separator = chars[Math.floor(Math.random() * chars.length)];
+
+    return `${segment(6)}-${separator}-${segment(6)}`;
+}
+
+// Create meeting 
+export const createMeeting = async (req: Request, res: Response): Promise<void> => {
+    try {
+        const userId = req.user?.id;
+
+        const { title } = req.body;
+
+        // Fetch user details
+        const [user] = await sql`
+            SELECT name FROM users
+            WHERE id = ${userId}
+        `;
+
+        if (!user) {
+            res.status(404).json({
+                success: false,
+                error: "User not found",
+            });
+            return;
+        }
+
+        // Check monthly meeting limit
+        const monthlyCountResult = await sql`
+            SELECT COUNT(*) AS count from meetings
+            WHERE host_id = ${userId}
+            AND created_at >= DATE.TRUNC("month", NOW())
+            AND created_at < DATE.TRUNC("month", NOW()) + INTERVAL '1 month'
+        `;
+
+        const monthlyCount = Number(monthlyCountResult[0]?.count ?? 0)
+
+        if (monthlyCount >= MONTHLY_MEETING_LIMIT) {
+            res.status(403).json({
+                error: `Monthly meeting limit reached. You can create a maximum of ${MONTHLY_MEETING_LIMIT} meetings per month.`,
+                limitReached: true,
+                monthlyCount,
+                limit: MONTHLY_MEETING_LIMIT
+            });
+            return;
+        }
+
+        // Generate a unique meeting ID
+        let meetingId = generatedMeetingId();
+
+        let existing = await sql`
+            SELECT id FROM meetings
+            WHERE meeting_id = ${meetingId}
+        `;
+
+        while (existing.length > 0) {
+            meetingId = generatedMeetingId();
+
+            existing = await sql`
+                SELECT id FROM meetings
+                WHERE meeting_id = ${meetingId}
+            `;
+        }
+
+        // Create meeting
+        const meetingTitle = typeof title === "string" && title.trim().length > 0 ? title.trim() : "Instant Meeting";
+
+        const [meeting] = await sql`
+            INSERT INTO meetings (meeting_id, title, host_id, status)
+            VALUES (${meetingId}, ${meetingTitle}, ${userId}, "active")
+            RETURNING id, meeting_id, title, host_id, status, created_at
+        `;
+
+        // Add host as the first participant
+        await sql`
+            INSERT INTO meeting_participants (meeting_id, user_id, name)
+            VALUES (${meeting.id}, ${userId}, ${user.name || "Host"})
+        `;
+
+        res.status(201).json({
+            meeting: {
+                id: meeting.id,
+                meetingId: meeting.meeting_id,
+                title: meeting.title,
+                host: meeting.host_id,
+                status: meeting.status,
+                createdAt: meeting.created_at,
+            },
+            monthlyUsage: {
+                count: monthlyCount + 1,
+                limit: MONTHLY_MEETING_LIMIT,
+                remaining: MONTHLY_MEETING_LIMIT - monthlyCount - 1
+            }
+
+        })
+
+    } catch (error) {
+        console.error("Error creating meeting:", error)
+        res.status(500).json({ message: "Failed to create meeting" });
+    }
+};
+
+
+// Get meeting by id
+export const getMeeting = async (req: Request, res: Response): Promise<void> => {
+    try {
+        const { meetingId } = req.params;
+
+        const meetings = await sql`
+            SELECT m.* u.id AS host_user_id, u.name AS host_name, u.email AS host_email
+            FROM meetings m JOIN users u ON m.host_id = u.id
+            WHERE m.meeting_id = ${meetingId}
+        `;
+
+        if (meetings.length === 0) {
+            res.status(404).json({ error: "Meeting not found" });
+            return;
+        }
+
+        const meeting = meetings[0];
+
+        if (meeting.status === "ended") {
+            res.status(400).json({ error: "This meeting is ended" });
+            return;
+        }
+
+        res.status(200).json({
+            meeting: {
+                id: meeting.id,
+                meetingId: meeting.meeting_id,
+                title: meeting.title,
+                status: meeting.status,
+                createdAt: meeting.created_at,
+                host: {
+                    id: meeting.host_user_id,
+                    name: meeting.host_name,
+                    email: meeting.host_email
+                }
+            }
+        });
+
+    } catch (error) {
+        console.error("Error fetch meeting:", error);
+        res.status(500).json({ success: false, message: "Failed to fetch meeting" });
+    }
+};
+
+// Get all user's meetings sessions
+export const getUserSessions = async (req: Request, res: Response): Promise<void> => {
+    try {
+        const userId = req.user?.id;
+
+        // Fetch meetings where user is host or listed in participants
+        const meetings = await sql`
+            SELECT DISTINCT m.id, m.meeting_id, m.title, m.host_id, m.status, m.created_at, m.ended_at
+            u.id AS host_user_id, u.name AS host_name, u.email AS host_email
+            FROM meetings m 
+            JOIN users u ON m.host_id = u.id
+            LEFT JOIN meeting_participants mp ON m.id = mp.meeting_id
+            WHERE m.host_id = ${userId} OR mp.user_id = ${userId}
+            ORDER BY created_at DESC
+        `;
+
+        const formattedMeetings = await Promise.all([
+            meetings.map(async (m) => {
+                const participants = await sql`
+                    SELECT mp.*, u.email FROM meeting_participants mp
+                    LEFT JOIN users ON mp.user_id = u.id
+                    WHERE mp.meeting_id = ${m.id}
+                `;
+
+                const messages = await sql`
+                    SELECT id, sender_id, sender_name, text, timestamp FROM meeting_messages
+                    WHERE meeting_id = ${m.id}
+                    ORDER BY timestamp ASC
+                `;
+
+                return {
+                    id: m.id,
+                    meetingId: m.meeting_id,
+                    title: m.title,
+                    status: m.status,
+                    createdAt: m.created_at,
+                    endedAt: m.ended_at,
+                    host: {
+                        id: m.host_user_id,
+                        name: m.host_name,
+                        email: m.host_email
+                    },
+                    participants: participants.map((p) => ({
+                        user: p.user_id ? { id: p.user_id, email: p.email } : null,
+                        name: p.name,
+                        joinedAt: p.joined_at,
+                        leftAt: p.left_at
+                    })),
+                    messages: messages.map((msg) => ({
+                        id: msg.id,
+                        sender: msg.sender_id,
+                        senderName: msg.sender_name,
+                        text: msg.text,
+                        timestamp: msg.timestamp
+                    }))
+                }
+            })
+        ]);
+
+        res.status(200).json({ meetings: formattedMeetings });
+
+    } catch (error) {
+        console.error("Error get meetings sessions:", error);
+        res.status(500).json({ success: false, message: "Failed to get meetings sessions" });
+    }
+};
+
+// Get meeting session details by id
+export const getSessionDetails = async (req: Request, res: Response): Promise<void> => {
+    try {
+        const { id } = req.params;
+
+        const userId = req.user?.id;
+
+        const meetings = await sql`
+            SELECT m.*, u.id AS host_user_id, u.name AS host_name, u.email AS host_email
+            FROM meetings m
+            JOIN users u ON m.host_id = u.id
+            WHERE m.meeting_id = ${id}
+        `;
+
+        if (meetings.length === 0) {
+            res.status(404).json({ success: false, error: "Session details not found" });
+            return;
+        }
+
+        const meeting = meetings[0];
+
+        if (meeting.host_id !== userId) {
+            const membership = await sql`
+                SELECT 1 FROM meeting_participants
+                WHERE meeting_id = ${meeting.id}
+                AND user_id = ${userId} LIMIT 1
+            `;
+
+            if (membership.length === 0) {
+                res.status(404).json({ error: "Session details not found" });
+            }
+        }
+
+        const participants = await sql`
+            SELECT mp.*, u.email
+            FROM meeting_participants mp
+            LEFT JOIN users u ON mp.user_id = u.id
+            WHERE mp.meeting_id = ${meeting.id}
+        `;
+
+        const messages = await sql`
+            SELECT id, sender_id, sender_name, text, timestamp
+            FROM meeting_messages
+            WHERE meeting_id = ${meeting.id}
+            ORDER BY timestamp ASC
+        `;
+
+        const formattedMeeting = {
+            id: meeting.id,
+            meetingId: meeting.meeting_id,
+            title: meeting.title,
+            status: meeting.status,
+            createdAt: meeting.created_at,
+            endedAt: meeting.ended_at,
+            host: {
+                id: meeting.host_user_id,
+                name: meeting.host_name,
+                email: meeting.email
+            },
+            participants: participants.map((p) => ({
+                user: p.user_id ? { id: p.user_id, email: p.email } : null,
+                name: p.name,
+                joinedAt: p.joined_at,
+                leftdAt: p.left_at
+            })),
+            messages: messages.map((msg) => ({
+                id: msg.id,
+                sender: msg.sender_id,
+                senderName: msg.sender_name,
+                text: msg.text,
+                timestamp: msg.timestamp
+            }))
+        };
+
+        res.status(200).json({ meeting: formattedMeeting });
+
+    } catch (error) {
+        console.error("Error get meetings session details:", error);
+        res.status(500).json({ success: false, message: "Failed to get meeting session details" });
+    }
+};
+
+// Get meeting statistics for user dashboard
+export const getMeetingStats = async (req: Request, res: Response): Promise<void> => {
+    try {
+        const userId = req.user?.id;
+
+        // Check if user exists
+        const [user] = await sql`SELECT id FROM users WHERE id = ${userId}`;
+
+        if (!user) {
+            res.status(404).json({
+                success: false,
+                error: "User not found",
+            });
+            return;
+        }
+
+        // Get monthly meeting count
+        const monthlyCountResult = await sql`
+            SELECT COUNT(*) AS count FROM meetings
+            WHERE host_id = ${userId}
+            AND created_at >= DATE_TRUNC('month', NOW())
+            AND created_at < DATE_TRUNC('month', NOW()) + INTERVAL '1 month'
+        `;
+
+        const monthlyCount = Number(monthlyCountResult[0]?.count ?? 0);
+
+        const monthlyLimit = 20;
+
+        res.status(200).json({
+            monthlyCount,
+            monthlyLimit,
+            remainingMeetings: Math.max(0, monthlyLimit - monthlyCount),
+            maxParticipants: 10,
+        });
+
+    } catch (error) {
+        console.error("Error getting meeting statistics:", error);
+        res.status(500).json({ success: false, message: "Failed to get meeting statistics" });
+    }
+};
