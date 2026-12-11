@@ -1,0 +1,110 @@
+export interface MeetingUser {
+    id?: string;
+    name?: string;
+}
+
+export interface Participant {
+    socketId: string;
+    userId?: string;
+    userName: string;
+    isHost: boolean;
+    audioEnabled: boolean;
+    videoEnabled: boolean;
+}
+
+export interface ChatMessage {
+    senderId?: string | null;
+    senderName?: string;
+    text: string;
+}
+
+export interface ClientToServerEvents {
+    "join-room": (data: {
+        roomId: string;
+        user?: MeetingUser;
+        audioEnabled?: boolean;
+        videoEnabled?: boolean;
+    }) => void;
+
+    offer: (data: {
+        targetSocketId: string;
+        callerSocketId: string;
+        sdp: RTCSessionDescriptionInit;
+    }) => void;
+
+    answer: (data: {
+        targetSocketId: string;
+        responderSocketId: string;
+        sdp: RTCSessionDescriptionInit;
+    }) => void;
+
+    "ice-candidate": (data: {
+        targetSocketId: string;
+        senderSocketId: string;
+        candidate: RTCIceCandidateInit;
+    }) => void;
+
+    "toggle-audio": (data: {
+        roomId: string;
+        audioEnabled: boolean;
+    }) => void;
+
+    "toggle-video": (data: {
+        roomId: string;
+        videoEnabled: boolean;
+    }) => void;
+
+    "send-message": (data: {
+        roomId: string;
+        message: ChatMessage;
+    }) => void;
+
+    "end-meeting": (data: {
+        roomId: string;
+    }) => void;
+}
+
+export interface ServerToClientEvents {
+    "meeting-ended": (data: {
+        message: string;
+    }) => void;
+
+    "all-users": (users: Participant[]) => void;
+
+    "user-joined": (user: Participant) => void;
+
+    "user-left": (data: {
+        socketId: string;
+        user: Participant | null;
+    }) => void;
+
+    "user-toggled-audio": (data: {
+        socketId: string;
+        audioEnabled: boolean;
+    }) => void;
+
+    "user-toggled-video": (data: {
+        socketId: string;
+        videoEnabled: boolean;
+    }) => void;
+
+    "offer": (data: {
+        callerSocketId: string;
+        sdp: RTCSessionDescriptionInit;
+        callerUser: Participant | null;
+    }) => void;
+
+    "answer": (data: {
+        responderSocketId: string;
+        sdp: RTCSessionDescriptionInit;
+    }) => void;
+
+    "ice-candidate": (data: {
+        senderSocketId: string;
+        candidate: RTCIceCandidateInit;
+    }) => void;
+
+    "receive-message": (message: ChatMessage & {
+        senderSocketId: string;
+    }) => void;
+}

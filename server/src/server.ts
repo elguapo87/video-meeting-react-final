@@ -1,15 +1,20 @@
 import dotenv from "dotenv";
 import express from "express";
 import cors from "cors";
+import http from "http";
 import cookieParser from "cookie-parser";
 import { initDB } from "./config/db";
 import { handleClerkWebhook } from "./controllers/webhookController";
 import { clerkMiddleware } from "@clerk/express";
 import meetingRouter from "./routes/meetingRoutes";
+import { Server } from "socket.io";
+import { setupSocketIO } from "./socketio";
 
 dotenv.config();
 
 const app = express();
+
+const server = http.createServer(app);
 
 const origins = process.env.ORIGINS;
 
@@ -28,13 +33,22 @@ app.get("/", (req, res) => res.send("API is live"));
 
 app.use("/api/meetings", meetingRouter);
 
+const io = new Server(server, {
+    cors: {
+        origin: allowedOrigins,
+        credentials: true
+    }
+});
+
+setupSocketIO(io);
+
 const port = Number(process.env.PORT) || 3000;
 
 async function startServer() {
     try {
         await initDB();
 
-        app.listen(port, () => {
+        server.listen(port, () => {
             console.log(`Server is running on http://localhost:${port}`);
         });
     } catch (error) {
