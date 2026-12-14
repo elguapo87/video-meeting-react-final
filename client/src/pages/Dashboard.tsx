@@ -1,12 +1,16 @@
 import { ArrowRightIcon, KeyboardIcon, PlusIcon, ShieldCheckIcon } from "lucide-react"
 import { useEffect, useState } from "react"
-import { dummyStats } from "../assets/asset";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
-import { useUser } from "@clerk/react";
+import { useAuth, useUser } from "@clerk/react";
+import type { MeetingStats } from "../types/types";
+import api from "../config/api";
+import { AxiosError } from "axios";
 
 const Dashboard = () => {
   const { user } = useUser();
+
+  const { isLoaded, isSignedIn, getToken } = useAuth();
 
   const userName =
     user?.fullName ||
@@ -22,7 +26,7 @@ const Dashboard = () => {
   const [currentTime, setCurrentTime] = useState(new Date());
   const [joinId, setJoinId] = useState("");
 
-  const stats = dummyStats;
+  const [stats, setStats] = useState<MeetingStats | null>(null);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -32,25 +36,64 @@ const Dashboard = () => {
     return () => clearInterval(timer);
   }, []);
 
+  useEffect(() => {
+    const fetchStats = async () => {
+      if (!isLoaded || !isSignedIn) return;
+
+      try {
+        const token = await getToken();
+        const { data } = await api.get("/api/meetings/stats", {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+
+        setStats(data);
+
+      } catch (error) {
+        if (error instanceof AxiosError) {
+          toast.error(error.response?.data?.error || error.message);
+        }
+      }
+    };
+
+    fetchStats();
+  }, [isLoaded, isSignedIn, getToken]);
+
   if (!user) return null;
 
-  const handleCreateMeeting = () => {
+  const handleCreateMeeting = async () => {
+    if (!isLoaded || !isSignedIn) return;
+
     setIsCreating(true);
-    const chars = "abcdefghijklmnopqrstuvwxyz";
 
-    const seg = () => Array.from({ length: 3 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+    try {
+      const token = await getToken();
 
-    const newMeetingId = `${seg()}-${seg()}-${seg()}`;
+      const { data } = await api.post("/api/meetings", {
+        title: `${userName}'s Meeting`
+      },
+        {
+          headers: { Authorization: `Bearer ${token}` }
+        }
+      );
 
-    setTimeout(() => {
+      const meetingId = data.meeting.meetingId;
+
+      toast.success("Meeting Created!");
+
+      navigate(`/meeting/${meetingId}`);
+
+    } catch (error) {
+      if (error instanceof AxiosError) {
+        toast.error(error.response?.data?.error || error.message);
+      } else {
+        toast.error("Something went wrong while creating the meeting.");
+      }
+    } finally {
       setIsCreating(false);
-      toast.success("Meeting created!");
-
-      navigate(`/meeting/${newMeetingId}`);
-    }, 400);
+    }
   };
 
-  const handleJoinMeeting = (e: React.SyntheticEvent) => {
+  const handleJoinMeeting = async (e: React.SyntheticEvent) => {
     e.preventDefault();
 
     const cleanId = joinId.trim();
@@ -59,7 +102,19 @@ const Dashboard = () => {
       return;
     }
 
-    navigate(`/meeting/${cleanId}`);
+    try {
+      const token = await getToken();
+
+      await api.get(`/api/meetings/${cleanId}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+
+      navigate(`/meeting/${cleanId}`);
+
+    } catch (error) {
+      console.error(error);
+      toast.error("Meeting not found. Check the ID and ty again.");
+    }
   };
 
   return (
@@ -90,7 +145,7 @@ const Dashboard = () => {
                 onClick={handleCreateMeeting}
                 className="bg-primary hover:bg-primary-hover text-white font-medium px-6 py-3.5
                     rounded-full shadow-md shadow-primary/20 flex items-center justify-center gap-2.5
-                    transition-all cursor-pointer disabled:opacity-50"
+                    transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 disabled={isCreating}
               >
                 <PlusIcon className="w-5 h-5" />
@@ -146,26 +201,32 @@ const Dashboard = () => {
               </p>
             </div>
 
-            <div className="pt-4 border-t border-white/30 text-sm text-slate-600">
-              <div className="flex items-center justify-between py-6 px-4">
-                <p>Logged in as: <span className="text-slate-900">{userEmail}</span></p>
-                {/* <span
-                  className={`px-4 py-1 rounded-full font-semibold text-xs uppercase 
-                    ${stats.plan === "premium" ? "bg-blue-700 text-white" : "bg-white/70 text-slate-800"}`}
-                >
-                  {stats?.plan || "Free"}
-                </span> */}
-              </div>
+            <div className="pt-3 border-t border-white/30 text-sm text-slate-600">
+              <p className="mb-3">Logged in as: <span className="text-slate-900">{userEmail}</span></p>
 
               {stats && (
                 <div className="w-full bg-white/50 rounded-2xl px-5 py-4 border border-slate-100">
-                  <div className="flex items-center justify-between text-sm">
+                  <div className="flex items-center justify-between text-sm mb-3">
                     <span>Monthly Meetings</span>
-                    <span className="text-xs text-slate-600 font-mono">
-                      {/* When finish backend, add there real created meetings count */}
-                      2 Created
+                    <span className="text-slate-600 font-mono">
+                      {stats.monthlyLimit ? (
+                        `${stats.monthlyCount} / ${stats.monthlyLimit} Used`
+                      ) : (
+                        `${stats.monthlyCount} Created `
+                      )}
                     </span>
                   </div>
+
+                  {stats.remainingMeetings > 0 ? (
+                    <div className="flex items-center justify-between text-sm text-slate-600">
+                      Meetings remain
+                      <span className="mr-18">{stats?.remainingMeetings}</span>
+                    </div>
+                  ) : (
+                    <p className="flex items-center justify-center text-red-500 text-base italic">
+                      Monthly meetings exceeded
+                    </p>
+                  )}
                 </div>
               )}
             </div>

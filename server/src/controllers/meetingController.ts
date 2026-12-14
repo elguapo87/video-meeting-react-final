@@ -20,6 +20,8 @@ const generatedMeetingId = () => {
 // Create meeting 
 export const createMeeting = async (req: Request, res: Response): Promise<void> => {
     try {
+        console.log("[Backend] createMeeting entered");
+
         const userId = req.user?.id;
 
         const { title } = req.body;
@@ -32,7 +34,6 @@ export const createMeeting = async (req: Request, res: Response): Promise<void> 
 
         if (!user) {
             res.status(404).json({
-                success: false,
                 error: "User not found",
             });
             return;
@@ -42,9 +43,11 @@ export const createMeeting = async (req: Request, res: Response): Promise<void> 
         const monthlyCountResult = await sql`
             SELECT COUNT(*) AS count from meetings
             WHERE host_id = ${userId}
-            AND created_at >= DATE.TRUNC("month", NOW())
-            AND created_at < DATE.TRUNC("month", NOW()) + INTERVAL '1 month'
+            AND created_at >= DATE_TRUNC('month', NOW())
+            AND created_at < DATE_TRUNC('month', NOW()) + INTERVAL '1 month'
         `;
+
+        console.log("[Backend] Monthly count query completed");
 
         const monthlyCount = Number(monthlyCountResult[0]?.count ?? 0)
 
@@ -80,7 +83,7 @@ export const createMeeting = async (req: Request, res: Response): Promise<void> 
 
         const [meeting] = await sql`
             INSERT INTO meetings (meeting_id, title, host_id, status)
-            VALUES (${meetingId}, ${meetingTitle}, ${userId}, "active")
+            VALUES (${meetingId}, ${meetingTitle}, ${userId}, 'active')
             RETURNING id, meeting_id, title, host_id, status, created_at
         `;
 
@@ -112,7 +115,6 @@ export const createMeeting = async (req: Request, res: Response): Promise<void> 
         res.status(500).json({ message: "Failed to create meeting" });
     }
 };
-
 
 // Get meeting by id
 export const getMeeting = async (req: Request, res: Response): Promise<void> => {
@@ -154,7 +156,7 @@ export const getMeeting = async (req: Request, res: Response): Promise<void> => 
 
     } catch (error) {
         console.error("Error fetch meeting:", error);
-        res.status(500).json({ success: false, message: "Failed to fetch meeting" });
+        res.status(500).json({ message: "Failed to fetch meeting" });
     }
 };
 
@@ -255,6 +257,7 @@ export const getSessionDetails = async (req: Request, res: Response): Promise<vo
 
             if (membership.length === 0) {
                 res.status(404).json({ error: "Session details not found" });
+                return;
             }
         }
 
@@ -317,7 +320,6 @@ export const getMeetingStats = async (req: Request, res: Response): Promise<void
 
         if (!user) {
             res.status(404).json({
-                success: false,
                 error: "User not found",
             });
             return;
@@ -344,6 +346,6 @@ export const getMeetingStats = async (req: Request, res: Response): Promise<void
 
     } catch (error) {
         console.error("Error getting meeting statistics:", error);
-        res.status(500).json({ success: false, message: "Failed to get meeting statistics" });
+        res.status(500).json({ message: "Failed to get meeting statistics" });
     }
 };

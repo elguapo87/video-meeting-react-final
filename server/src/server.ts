@@ -27,7 +27,7 @@ app.use("/api/clerk", express.raw({ type: "application/json" }), handleClerkWebh
 
 app.use(express.json());
 
-app.use(clerkMiddleware);
+app.use(clerkMiddleware());
 
 app.get("/", (req, res) => res.send("API is live"));
 

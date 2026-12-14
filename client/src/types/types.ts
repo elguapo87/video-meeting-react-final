@@ -119,7 +119,11 @@ export type Session = {
     status: SessionStatus;
     createdAt: string;
     endedAt: string | null;
-    host: SessionHost;
+    host: {
+        id: string;
+        name: string;
+        email: string;
+    };
     participants: SessionParticipant[];
     messages: SessionMessage[];
 };
@@ -134,4 +138,11 @@ export type SessionCardProps = {
 export type SessionDetailModalProps = {
     session: Session | null;
     onClose: () => void;
+};
+
+export type MeetingStats = {
+    remainingMeetings: number;
+    monthlyCount: number;
+    monthlyLimit: number | null;
+    maxParticipants: number;
 };

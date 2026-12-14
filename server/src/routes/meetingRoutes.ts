@@ -4,10 +4,10 @@ import { createMeeting, getMeeting, getMeetingStats, getSessionDetails, getUserS
 
 const meetingRouter = express.Router();
 
+meetingRouter.get("/stats", protect, getMeetingStats);
 meetingRouter.post("/", protect, createMeeting);
 meetingRouter.get("/:meetingId", protect, getMeeting);
 meetingRouter.get("/sessions", protect, getUserSessions);
 meetingRouter.get("/sessions/:id", protect, getSessionDetails);
-meetingRouter.get("/stats", protect, getMeetingStats);
 
 export default meetingRouter;
