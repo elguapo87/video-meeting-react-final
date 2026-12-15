@@ -1,6 +1,6 @@
 import { useNavigate, useParams } from "react-router-dom"
-import { dummyMeetingDetails, dummyUser } from "../assets/asset";
-import { useCallback, useState } from "react";
+import { dummyMeetingDetails } from "../assets/asset";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import useWebRTC from "../hooks/useWebRTC";
 import VideoGrid from "../components/meeting/VideoGrid";
 import { useChat } from "../hooks/useChat";
@@ -8,15 +8,66 @@ import ChatPanel from "../components/meeting/ChatPanel";
 import ParticipantList from "../components/meeting/ParticipantList";
 import ControlBar from "../components/meeting/ControlBar";
 import toast from "react-hot-toast";
+import { useAuth, useUser } from "@clerk/react";
+import type { Meeting } from "../types/types";
+import api from "../config/api";
+import { AxiosError } from "axios";
+import Loader from "../components/Loader";
 
 const MeetingRoom = () => {
   const { meetingId } = useParams() as { meetingId: string };
 
   const navigate = useNavigate();
 
-  const userData = dummyUser;
+  const { user } = useUser();
 
+  const { getToken } = useAuth();
+
+  const userData = useMemo(() => {
+    if (!user) return null;
+
+    return {
+      id: user.id,
+      name: user.fullName || user.firstName || user.primaryEmailAddress?.emailAddress?.split("@")[0] || "user",
+      email: user.primaryEmailAddress?.emailAddress || "",
+      image: user.imageUrl || ""
+    };
+  }, [user]);
+
+  const [meeting, setMeeting] = useState<Meeting | null>(null);
+  const [loadingMeeting, setLoadingMeeting] = useState(true);
   const [isParticipantsOpen, setIsParticipantsOpen] = useState(false);
+
+  // Fetch meeting details to verify validity before enabling WebRTC camera access
+  useEffect(() => {
+    const fetchMeeting = async () => {
+      try {
+        const token = await getToken();
+
+        const res = await api.get(`/api/meetings/${meetingId}`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+
+        if (res.data.meeting.status === "ended") {
+          toast.error("This meeting has ended");
+          navigate("/dashboard");
+          return;
+        }
+
+        setMeeting(res.data.meeting);
+      } catch (error) {
+        if (error instanceof AxiosError) {
+          const errMessage = error.response?.data?.error || "Meeting not found or has ended";
+          toast.error(errMessage);
+          navigate("/dashboard");
+        }
+      } finally {
+        setLoadingMeeting(false);
+      }
+    };
+
+    fetchMeeting();
+  }, [meetingId, navigate, getToken]);
 
   const handleMeetingEnded = useCallback(() => {
     navigate("/dashboard");
@@ -26,12 +77,13 @@ const MeetingRoom = () => {
   const {
     localStream,
     remoteUsers,
+    participants,
     audioEnabled,
     videoEnabled,
     toggleAudio,
     toggleVideo,
     endMeeting
-  } = useWebRTC({ _roomId: meetingId, user: userData, onMeetingEnded: handleMeetingEnded, _enabled: true });
+  } = useWebRTC({ roomId: meetingId, user: userData, onMeetingEnded: handleMeetingEnded, enabled: true });
 
   // Initialize chat 
   const {
@@ -40,9 +92,12 @@ const MeetingRoom = () => {
     unreadCount,
     isChatOpen,
     toggleChat
-  } = useChat({ _roomId: meetingId, user: userData });
+  } = useChat({ roomId: meetingId, user: userData });
 
-  const isHost = true;
+  if (!userData) return null;
+
+  const hostId = meeting?.host?.id || meeting?.host;
+  const isHost = Boolean(userData?.id && hostId && hostId.toString() === userData.id.toString());
 
   const handleLeave = () => {
     toast("You left the meeting");
@@ -54,6 +109,10 @@ const MeetingRoom = () => {
     toast("Meeting ended for all participants");
     navigate("/dashboard");
   };
+
+  if (loadingMeeting) {
+    return <Loader text="Joining meeting room..." />
+  }
 
   return (
     <div
@@ -99,13 +158,13 @@ const MeetingRoom = () => {
           localUser={userData}
           localAudio={audioEnabled}
           localVideo={videoEnabled}
-          remoteUsers={remoteUsers}
-          meetingHostId={dummyUser.id}
+          participants={participants}
+          meetingHostId={meeting?.host.id || ""}
         />
       </div>
       {/* Bottom floating control bar */}
       <ControlBar
-        roomId={meetingId || dummyMeetingDetails.meetingId}
+        roomId={meetingId}
         audioEnabled={audioEnabled}
         videoEnabled={videoEnabled}
         onToggleAudio={toggleAudio}
@@ -115,7 +174,7 @@ const MeetingRoom = () => {
         isChatOpen={isChatOpen}
         isParticipantsOpen={isParticipantsOpen}
         unreadCount={unreadCount}
-        participantCount={1 + remoteUsers.length}
+        participantCount={1 + participants.length} 
         isHost={isHost}
         onLeave={handleLeave}
         onEndMeeting={handleEndMeeting}

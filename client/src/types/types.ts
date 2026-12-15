@@ -11,15 +11,15 @@ export type User = {
 };
 
 export type WebRTCProps = {
-    _roomId: string;
-    user: User;
+    roomId: string;
+    user: MeetingUser | null;
     onMeetingEnded: () => void;
-    _enabled: boolean;
+    enabled: boolean;
 };
 
 export type RemoteUser = {
     socketId: string;
-    userId: string;
+    userId?: string;
     userName: string;
     stream: MediaStream | null;
     audioEnabled: boolean;
@@ -28,7 +28,7 @@ export type RemoteUser = {
 
 export type VideoGridProps = {
     localStream: MediaStream | null;
-    localUser: User;
+    localUser: MeetingUser;
     remoteUsers: RemoteUser[];
     audioEnabled: boolean;
     videoEnabled: boolean;
@@ -55,16 +55,16 @@ export type ChatPanelProps = {
     onClose: () => void;
     messages: Message[];
     onSendMessage: (text: string) => void;
-    currentUser: User;
+    currentUser: MeetingUser;
 }
 
 export type ParticipantListProps = {
     isOpen: boolean;
     onClose: () => void;
-    localUser: User;
+    localUser: MeetingUser;
     localAudio: boolean
     localVideo: boolean;
-    remoteUsers: RemoteUser[];
+    participants: Participant[];
     meetingHostId: string;
 };
 
@@ -145,4 +145,29 @@ export type MeetingStats = {
     monthlyCount: number;
     monthlyLimit: number | null;
     maxParticipants: number;
+};
+
+export type Participant = {
+    socketId: string;
+    userId?: string;
+    userName: string;
+    isHost: boolean;
+    audioEnabled: boolean;
+    videoEnabled: boolean;
+};
+
+export type Meeting = {
+    id: number;
+    meetingId: string;
+    title: string;
+    status: SessionStatus;
+    createdAt: string;
+    host: SessionHost;
+};
+
+export type MeetingUser = {
+    id: string;
+    name: string;
+    email: string;
+    image: string;
 };

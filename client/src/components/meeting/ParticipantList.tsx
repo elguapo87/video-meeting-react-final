@@ -7,7 +7,7 @@ const ParticipantList = ({
     localUser,
     localAudio,
     localVideo,
-    remoteUsers,
+    participants,
     meetingHostId
 }: ParticipantListProps) => {
     if (!isOpen) return null;
@@ -19,7 +19,7 @@ const ParticipantList = ({
         audioEnabled: localAudio,
         videoEnabled: localVideo,
         isLocal: true
-    }, ...remoteUsers]
+    }, ...participants]
     return (
         <aside
             className="w-full sm:w-80 h-full bg-white border-l border-slate-200 flex flex-col z-30
