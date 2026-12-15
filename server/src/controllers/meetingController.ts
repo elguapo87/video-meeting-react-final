@@ -167,7 +167,7 @@ export const getUserSessions = async (req: Request, res: Response): Promise<void
 
         // Fetch meetings where user is host or listed in participants
         const meetings = await sql`
-            SELECT DISTINCT m.id, m.meeting_id, m.title, m.host_id, m.status, m.created_at, m.ended_at
+            SELECT DISTINCT m.id, m.meeting_id, m.title, m.host_id, m.status, m.created_at, m.ended_at,
             u.id AS host_user_id, u.name AS host_name, u.email AS host_email
             FROM meetings m 
             JOIN users u ON m.host_id = u.id
@@ -176,11 +176,11 @@ export const getUserSessions = async (req: Request, res: Response): Promise<void
             ORDER BY created_at DESC
         `;
 
-        const formattedMeetings = await Promise.all([
+        const formattedMeetings = await Promise.all(
             meetings.map(async (m) => {
                 const participants = await sql`
                     SELECT mp.*, u.email FROM meeting_participants mp
-                    LEFT JOIN users ON mp.user_id = u.id
+                    LEFT JOIN users u ON mp.user_id = u.id
                     WHERE mp.meeting_id = ${m.id}
                 `;
 
@@ -217,13 +217,13 @@ export const getUserSessions = async (req: Request, res: Response): Promise<void
                     }))
                 }
             })
-        ]);
+        );
 
         res.status(200).json({ meetings: formattedMeetings });
 
     } catch (error) {
         console.error("Error get meetings sessions:", error);
-        res.status(500).json({ success: false, message: "Failed to get meetings sessions" });
+        res.status(500).json({ message: "Failed to get meetings sessions" });
     }
 };
 
@@ -242,7 +242,7 @@ export const getSessionDetails = async (req: Request, res: Response): Promise<vo
         `;
 
         if (meetings.length === 0) {
-            res.status(404).json({ success: false, error: "Session details not found" });
+            res.status(404).json({ error: "Session details not found" });
             return;
         }
 
@@ -306,7 +306,7 @@ export const getSessionDetails = async (req: Request, res: Response): Promise<vo
 
     } catch (error) {
         console.error("Error get meetings session details:", error);
-        res.status(500).json({ success: false, message: "Failed to get meeting session details" });
+        res.status(500).json({ message: "Failed to get meeting session details" });
     }
 };
 

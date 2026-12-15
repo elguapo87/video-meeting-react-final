@@ -130,7 +130,7 @@ export type Session = {
 
 export type SessionCardProps = {
     session: Session;
-    onOpenDetails: (sessionId: number) => void;
+    onOpenDetails: (sessionId: string) => void;
     onRejoin: (meetingId: string) => void;
 };
 
