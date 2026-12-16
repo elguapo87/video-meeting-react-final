@@ -13,8 +13,14 @@ export interface Participant {
 }
 
 export interface ChatMessage {
-    senderId?: string | null;
-    senderName?: string;
+    id: string;
+    senderId: string;
+    senderName: string;
+    text: string;
+    time: string;
+}
+
+export interface NewChatMessage {
     text: string;
 }
 
@@ -56,7 +62,7 @@ export interface ClientToServerEvents {
 
     "send-message": (data: {
         roomId: string;
-        message: ChatMessage;
+        message: NewChatMessage;
     }) => void;
 
     "end-meeting": (data: {
@@ -104,7 +110,5 @@ export interface ServerToClientEvents {
         candidate: RTCIceCandidateInit;
     }) => void;
 
-    "receive-message": (message: ChatMessage & {
-        senderSocketId: string;
-    }) => void;
+    "receive-message": (message: ChatMessage) => void;
 }

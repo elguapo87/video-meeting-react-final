@@ -44,17 +44,17 @@ const MeetingRoom = () => {
       try {
         const token = await getToken();
 
-        const res = await api.get(`/api/meetings/${meetingId}`, {
+        const { data } = await api.get(`/api/meetings/${meetingId}`, {
           headers: { Authorization: `Bearer ${token}` }
         });
 
-        if (res.data.meeting.status === "ended") {
+        if (data.meeting.status === "ended") {
           toast.error("This meeting has ended");
           navigate("/dashboard");
           return;
         }
 
-        setMeeting(res.data.meeting);
+        setMeeting(data.meeting);
       } catch (error) {
         if (error instanceof AxiosError) {
           const errMessage = error.response?.data?.error || "Meeting not found or has ended";
@@ -83,7 +83,12 @@ const MeetingRoom = () => {
     toggleAudio,
     toggleVideo,
     endMeeting
-  } = useWebRTC({ roomId: meetingId, user: userData, onMeetingEnded: handleMeetingEnded, enabled: true });
+  } = useWebRTC({
+    roomId: meetingId,
+    user: userData,
+    onMeetingEnded: handleMeetingEnded,
+    enabled: Boolean(userData && meeting && !loadingMeeting)
+  });
 
   // Initialize chat 
   const {
@@ -174,7 +179,7 @@ const MeetingRoom = () => {
         isChatOpen={isChatOpen}
         isParticipantsOpen={isParticipantsOpen}
         unreadCount={unreadCount}
-        participantCount={1 + participants.length} 
+        participantCount={1 + participants.length}
         isHost={isHost}
         onLeave={handleLeave}
         onEndMeeting={handleEndMeeting}

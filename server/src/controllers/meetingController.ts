@@ -122,7 +122,7 @@ export const getMeeting = async (req: Request, res: Response): Promise<void> => 
         const { meetingId } = req.params;
 
         const meetings = await sql`
-            SELECT m.* u.id AS host_user_id, u.name AS host_name, u.email AS host_email
+            SELECT m.*, u.id AS host_user_id, u.name AS host_name, u.email AS host_email
             FROM meetings m JOIN users u ON m.host_id = u.id
             WHERE m.meeting_id = ${meetingId}
         `;
@@ -285,13 +285,13 @@ export const getSessionDetails = async (req: Request, res: Response): Promise<vo
             host: {
                 id: meeting.host_user_id,
                 name: meeting.host_name,
-                email: meeting.email
+                email: meeting.host_email
             },
             participants: participants.map((p) => ({
                 user: p.user_id ? { id: p.user_id, email: p.email } : null,
                 name: p.name,
                 joinedAt: p.joined_at,
-                leftdAt: p.left_at
+                leftAt: p.left_at
             })),
             messages: messages.map((msg) => ({
                 id: msg.id,
@@ -347,5 +347,64 @@ export const getMeetingStats = async (req: Request, res: Response): Promise<void
     } catch (error) {
         console.error("Error getting meeting statistics:", error);
         res.status(500).json({ message: "Failed to get meeting statistics" });
+    }
+};
+
+
+// Get meeting messages
+export const getMeetingMessages = async (req: Request, res: Response): Promise<void> => {
+    try {
+        const { meetingId } = req.params;
+
+        const userId = req.user?.id;
+
+        const meetings = await sql`
+            SELECT id, host_id FROM meetings
+            WHERE meeting_id = ${meetingId}
+        `;
+
+        if (meetings.length === 0) {
+            res.status(404).json({ error: "Meeting not found" });
+            return;
+        }
+
+        const meeting = meetings[0];
+
+        if (meeting.host_id !== userId) {
+            const membership = await sql`
+                SELECT 1 FROM meeting_participants
+                WHERE meeting_id = ${meeting.id}
+                AND user_id = ${userId}
+                LIMIT 1
+            `;
+
+            if (membership.length === 0) {
+                res.status(403).json({ error: "Access denied" });
+                return;
+            }
+        }
+
+        const messages = await sql`
+            SELECT id, sender_id, sender_name, text, timestamp FROM meeting_messages
+            WHERE meeting_id = ${meeting.id}
+            ORDER BY timestamp ASC, id ASC
+        `;
+
+        const formattedMessages = messages.map((msg) => ({
+            id: String(msg.id),
+            senderId: msg.sender_id ?? "",
+            senderName: msg.sender_name,
+            text: msg.text,
+            time: new Date(msg.timestamp).toLocaleTimeString([], {
+                hour: "2-digit",
+                minute: "2-digit"
+            })
+        }));
+
+        res.status(200).json({ messages: formattedMessages });
+
+    } catch (error) {
+        console.error("Error fetching meeting messages:", error);
+        res.status(500).json({ message: "Failed to fetch meeting messages" });
     }
 };

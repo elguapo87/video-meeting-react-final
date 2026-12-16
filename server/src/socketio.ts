@@ -235,16 +235,21 @@ export function setupSocketIO(io: MeetingServer): void {
 
                 const meetingId = meetings[0].id;
 
-                await sql`
+                const [savedMessage] = await sql`
                     INSERT INTO meeting_messages (meeting_id, sender_id, sender_name, text, timestamp)
                     VALUES (${meetingId}, ${currentUser.userId ?? null}, ${currentUser.userName}, ${message.text}, NOW())
+                    RETURNING id, sender_id, sender_name, text, timestamp
                 `;
 
                 io.to(roomId).emit("receive-message", {
-                    senderId: currentUser.userId ?? null,
-                    senderName: currentUser.userName,
-                    text: message.text,
-                    senderSocketId: socket.id
+                    id: String(savedMessage.id),
+                    senderId: savedMessage.sender_id ?? "",
+                    senderName: savedMessage.sender_name,
+                    text: savedMessage.text,
+                    time: new Date(savedMessage.timestamp).toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit"
+                    })
                 });
 
             } catch (error) {
