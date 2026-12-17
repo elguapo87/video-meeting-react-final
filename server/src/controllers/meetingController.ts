@@ -408,3 +408,38 @@ export const getMeetingMessages = async (req: Request, res: Response): Promise<v
         res.status(500).json({ message: "Failed to fetch meeting messages" });
     }
 };
+
+// Delete session
+export const deleteSession = async (req: Request, res: Response): Promise<void> => {
+    try {
+        const userId = req.user?.id
+
+        const { id } = req.params;
+
+        const [meeting] = await sql`
+            SELECT id, host_id FROM meetings
+            WHERE id = ${id}
+        `;
+
+        if (!meeting) {
+            res.status(404).json({ error: "Session not found" });
+            return;
+        }
+
+        if (meeting.host_id !== userId) {
+            res.status(403).json({ error: "Unauthorized action" });
+            return;
+        }
+
+        await sql`
+            DELETE FROM meetings
+            WHERE id = ${id}
+        `;
+
+        res.status(200).json({ message: "Session deleted successfully" });
+
+    } catch (error) {
+        console.error("Error deleting meeting:", error);
+        res.status(500).json({ success: false, message: "Failed to delete meeting" });
+    }
+};

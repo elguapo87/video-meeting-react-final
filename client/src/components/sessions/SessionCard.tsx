@@ -1,8 +1,11 @@
-import { CalendarIcon, MessageSquareIcon, UserIcon } from "lucide-react"
+import { CalendarIcon, DeleteIcon, MessageSquareIcon, UserIcon } from "lucide-react"
 import type { SessionCardProps } from "../../types/types"
+import { useUser } from "@clerk/react";
 
-const SessionCard = ({ session, onOpenDetails, onRejoin }: SessionCardProps) => {
+const SessionCard = ({ session, onOpenDetails, onRejoin, handleDelete }: SessionCardProps) => {
   const isEnded = session.status === "ended"
+
+  const { user } = useUser();
 
   return (
     <div
@@ -11,6 +14,14 @@ const SessionCard = ({ session, onOpenDetails, onRejoin }: SessionCardProps) => 
     >
       <div className="space-y-3">
         <div className="flex items-center justify-between">
+          {session.host.id === user?.id && (
+            <button title="Delete session" onClick={() => handleDelete(session.id)}>
+              <DeleteIcon
+                className="w-6 h-6 cursor-pointer text-red-600 hover:text-red-400 transition-colors duration-200"
+              />
+            </button>
+          )}
+
           <span className="text-xs font-mono text-slate-500 font-medium bg-slate-500/5 px-2.5 py-1 rounded-md">
             ID: {session.meetingId}
           </span>

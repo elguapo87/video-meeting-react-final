@@ -9,6 +9,7 @@ import { useAuth } from "@clerk/react";
 import api from "../config/api";
 import toast from "react-hot-toast";
 import Loader from "../components/Loader";
+import { AxiosError } from "axios";
 
 const Sessions = () => {
   const [sessions, setSessions] = useState<Session[]>([]);
@@ -61,6 +62,32 @@ const Sessions = () => {
     }
   };
 
+  const handleDelete = async (id: number) => {
+    const confirm = window.confirm("Are you sure you want to delete this session?");
+    if (!confirm) return;
+
+    const prevSessions = sessions;
+
+    setSessions((prevSessions) => prevSessions.filter((session) => session.id !== id));
+
+    try {
+      const token = await getToken();
+
+      const { data } = await api.delete(`/api/meetings/sessions/${id}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+
+      toast.success(data.message);
+
+    } catch (error) {
+      setSessions(prevSessions);
+      console.error(error);
+      if (error instanceof AxiosError) {
+        toast.error(error?.response?.data?.error || "Failed to delete session");
+      }
+    }
+  };
+
   if (loading) return <Loader text="Loading meeting history..." />
 
   return (
@@ -89,6 +116,7 @@ const Sessions = () => {
               session={session}
               onOpenDetails={openSessionDetails}
               onRejoin={(meetingId: string) => navigate(`/meeting/${meetingId}`)}
+              handleDelete={handleDelete}
             />
           ))}
         </div>

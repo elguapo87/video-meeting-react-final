@@ -132,6 +132,7 @@ export type SessionCardProps = {
     session: Session;
     onOpenDetails: (sessionId: string) => void;
     onRejoin: (meetingId: string) => void;
+    handleDelete: (id: number) => Promise<void>;
 };
 
 

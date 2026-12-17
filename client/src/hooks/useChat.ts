@@ -31,9 +31,6 @@ export const useChat = ({ roomId, user }: Pick<WebRTCProps, "roomId" | "user">) 
 
         let isActive = true;
 
-        // setMessages([]);
-        // setUnreadCount(0);
-
         const handleReceiveMessage = (message: Message) => {
             setMessages((prev) => mergeMessages(prev, [message]));
 
