@@ -1,6 +1,6 @@
 import express from "express";
 import { protect } from "../middleware/auth";
-import { createMeeting, deleteSession, getMeeting, getMeetingMessages, getMeetingStats, getSessionDetails, getUserSessions } from "../controllers/meetingController";
+import { createMeeting, deleteSession, getMeeting, getMeetingMessages, getMeetingStats, getSessionDetails, getUsers, getUserSessions } from "../controllers/meetingController";
 
 const meetingRouter = express.Router();
 
@@ -11,5 +11,6 @@ meetingRouter.get("/:meetingId", protect, getMeeting);
 meetingRouter.get("/sessions/:id", protect, getSessionDetails);
 meetingRouter.get("/:meetingId/messages", protect, getMeetingMessages);
 meetingRouter.delete("/sessions/:id", protect, deleteSession);
+meetingRouter.get("/:meetingId/users", protect, getUsers);
 
 export default meetingRouter;

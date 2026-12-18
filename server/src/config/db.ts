@@ -59,6 +59,31 @@ export async function initDB() {
             );
         `;
 
+        await sql`
+            CREATE TABLE IF NOT EXISTS meeting_invitations (
+                id SERIAL PRIMARY KEY,
+                meeting_id INT NOT NULL REFERENCES meetings(id) ON DELETE CASCADE ON UPDATE CASCADE,
+                inviter_id VARCHAR(255) NOT NULL REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE,
+                invitee_id VARCHAR(255) NOT NULL REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE,
+                status VARCHAR(20) NOT NULL DEFAULT 'pending'
+                    CHECK (status IN ('pending', 'accepted', 'declined', 'expired')),
+                created_at TIMESTAMPTZ DEFAULT NOW(),
+                expires_at TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '15 minutes'),
+                CHECK (inviter_id <> invitee_id)
+            );
+        `;
+
+        await sql`
+            CREATE INDEX IF NOT EXISTS idx_meeting_invitations_invitee
+            ON meeting_invitations(invitee_id, status);
+        `;
+
+        await sql`
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_pending_invitation
+            ON meeting_invitations(meeting_id, invitee_id)
+            WHERE status = 'pending';
+        `;
+
         console.log("Neon database connected and tables initialized successfully.");
 
     } catch (error) {

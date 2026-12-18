@@ -443,3 +443,59 @@ export const deleteSession = async (req: Request, res: Response): Promise<void> 
         res.status(500).json({ success: false, message: "Failed to delete meeting" });
     }
 };
+
+// Get users
+export const getUsers = async (req: Request, res: Response): Promise<void> => {
+    try {
+        const userId = req.user?.id;
+
+        const { meetingId } = req.body;
+
+        if (!meetingId) {
+            res.status(400).json({ message: "Meeting ID is required" });
+            return;
+        }
+
+        // Verify that the meeting exists and that the current user is its host
+        const meetings = await sql`
+            SELECT id, host_id, status FROM meetings
+            WHERE meeting_id = ${meetingId}
+        `;
+
+        if (meetings.length === 0) {
+            res.status(404).json({ message: "Meeting not found" });
+            return;
+        }
+
+        const meeting = meetings[0];
+
+        if (meeting.host_id !== userId) {
+            res.status(403).json({ message: "Only the host can invite users" });
+            return;
+        }
+
+        if (meeting.status !== "active") {
+            res.status(400).json({ message: "Meeting is no longer active" });
+            return;
+        }
+
+        const users = await sql`
+            SELECT u.id, u.name, u.email, u.image FROM users u
+            WHERE u.id <> ${userId}
+            AND NOT EXISTS (
+                SELECT 1
+                FROM meeting_participants mp
+                WHERE mp.meeting_id = ${meetingId}
+                AND mp.user_id = u.id
+                AND mp.left_at IS NULL
+            )
+            ORDER BY u.name ASC
+        `;
+
+        res.status(200).json({ users });
+
+    } catch (error) {
+        console.error("Error fetching users:", error);
+        res.status(500).json({ success: false, message: "Failed to fetch users" });
+    }
+};
