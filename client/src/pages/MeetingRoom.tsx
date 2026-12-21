@@ -1,5 +1,4 @@
 import { useNavigate, useParams } from "react-router-dom"
-import { dummyMeetingDetails } from "../assets/asset";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import useWebRTC from "../hooks/useWebRTC";
 import VideoGrid from "../components/meeting/VideoGrid";
@@ -9,10 +8,11 @@ import ParticipantList from "../components/meeting/ParticipantList";
 import ControlBar from "../components/meeting/ControlBar";
 import toast from "react-hot-toast";
 import { useAuth, useUser } from "@clerk/react";
-import type { Meeting } from "../types/types";
+import type { Meeting, MeetingUser } from "../types/types";
 import api from "../config/api";
 import { AxiosError } from "axios";
 import Loader from "../components/Loader";
+import InvitePanel from "../components/meeting/InvitePanel";
 
 const MeetingRoom = () => {
   const { meetingId } = useParams() as { meetingId: string };
@@ -37,6 +37,10 @@ const MeetingRoom = () => {
   const [meeting, setMeeting] = useState<Meeting | null>(null);
   const [loadingMeeting, setLoadingMeeting] = useState(true);
   const [isParticipantsOpen, setIsParticipantsOpen] = useState(false);
+
+  const [isInviteOpen, setIsInviteOpen] = useState(false);
+  const [isInputOpen, setIsInputOpen] = useState(false);
+  const [selectedUser, setSelectedUser] = useState<MeetingUser | null>(null);
 
   // Fetch meeting details to verify validity before enabling WebRTC camera access
   useEffect(() => {
@@ -128,11 +132,25 @@ const MeetingRoom = () => {
         className="w-full bg-white/90 backdrop-blur-md px-6 py-3 border-b border-slate-200
           flex items-center justify-between z-30 shadow-xs"
       >
-        <div className="flex items-center gap-3">
-          <h2 className="text-base font-semibold text-slate-900 tracking-tight">
-            {dummyMeetingDetails.title} ({meetingId || dummyMeetingDetails.meetingId})
-          </h2>
-          <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
+        <div className=" relative flex max-md:flex-col items-center gap-3">
+          <div className="flex items-center gap-3">
+            <h2 className="text-base font-semibold text-slate-900 tracking-tight">
+              {meeting?.title} ({meetingId})
+            </h2>
+            <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
+          </div>
+
+          <InvitePanel
+            meeting={meeting}
+            user={userData}
+            isInviteOpen={isInviteOpen}
+            setIsInviteOpen={setIsInviteOpen}
+            isInputOpen={isInputOpen}
+            setIsInputOpen={setIsInputOpen}
+            setSelectedUser={setSelectedUser}
+            meetingId={meetingId}
+          />
+
         </div>
       </header>
 
@@ -184,6 +202,53 @@ const MeetingRoom = () => {
         onLeave={handleLeave}
         onEndMeeting={handleEndMeeting}
       />
+
+      {/* Input modal */}
+      {isInputOpen && (
+        <div className="absolute inset-0 z-50 flex items-center justify-center">
+
+          {/* Background overlay */}
+          <div
+            className="absolute inset-0 bg-black/20 backdrop-blur-sm"
+            onClick={() => setIsInputOpen(false)}
+          />
+
+          {/* Modal content */}
+          <div className="relative z-10 w-fit bg-white rounded-2xl shadow-xl p-6">
+
+            <div className="mb-5 text-center flex items-center gap-2 justify-center">
+              <span className="text-slate-600 text-lg">Invite</span>
+              <span className="text-slate-900 text-xl">
+                {selectedUser?.name}
+              </span>
+            </div>
+
+            <p className="mb-5 text-slate-600 text-center text-base">
+              Share this meeting invitation
+            </p>
+
+            <div className="mb-8 flex items-center gap-1 justify-center">
+              <span className="text-slate-600 text-lg">Meeting ID:</span>
+              <span className="text-slate-900 text-xl">{meetingId}</span>
+            </div>
+
+            <div className="flex justify-between">
+              <button
+                onClick={() => setIsInputOpen(false)}
+                className="text-sm rounded-full bg-red-500 px-3 py-1 font-semibold cursor-pointer text-white"
+              >
+                Cancel
+              </button>
+
+              <button
+                className="text-sm rounded-full bg-green-500 px-3 py-1 font-semibold cursor-pointer text-white"
+              >
+                Send Invitation
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

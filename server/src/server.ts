@@ -9,6 +9,7 @@ import { clerkMiddleware } from "@clerk/express";
 import meetingRouter from "./routes/meetingRoutes";
 import { Server } from "socket.io";
 import { setupSocketIO } from "./socketio";
+import { verifyToken } from "@clerk/backend";
 
 dotenv.config();
 
@@ -37,6 +38,39 @@ const io = new Server(server, {
     cors: {
         origin: allowedOrigins,
         credentials: true
+    }
+});
+
+io.use(async (socket, next) => {
+    try {
+        const token = socket.handshake.auth?.token;
+
+        if (typeof token !== "string" || !token) {
+            return next(new Error("Authentication required"));
+        }
+
+        const secretKey = process.env.CLERK_SECRET_KEY;
+
+        if (!secretKey) {
+            throw new Error("CLERK_SECRET_KEY is not configured");
+        }
+
+        const payload = await verifyToken(token, {
+            secretKey,
+            authorizedParties: allowedOrigins
+        });
+
+        if (!payload.sub) {
+            return next(new Error("Invalid authentication token"));
+        }
+
+        // Identity comes from Clerk's verified token.
+        socket.data.userId = payload.sub;
+
+        next();
+    } catch (error) {
+        console.error("Socket authentication failed:", error);
+        next(new Error("Invalid or expired authentication token"));
     }
 });
 

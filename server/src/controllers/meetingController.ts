@@ -449,10 +449,10 @@ export const getUsers = async (req: Request, res: Response): Promise<void> => {
     try {
         const userId = req.user?.id;
 
-        const { meetingId } = req.body;
+        const { meetingId } = req.params;
 
         if (!meetingId) {
-            res.status(400).json({ message: "Meeting ID is required" });
+            res.status(400).json({ error: "Meeting ID is required" });
             return;
         }
 
@@ -463,19 +463,19 @@ export const getUsers = async (req: Request, res: Response): Promise<void> => {
         `;
 
         if (meetings.length === 0) {
-            res.status(404).json({ message: "Meeting not found" });
+            res.status(404).json({ error: "Meeting not found" });
             return;
         }
 
         const meeting = meetings[0];
 
         if (meeting.host_id !== userId) {
-            res.status(403).json({ message: "Only the host can invite users" });
+            res.status(403).json({ error: "Only the host can invite users" });
             return;
         }
 
         if (meeting.status !== "active") {
-            res.status(400).json({ message: "Meeting is no longer active" });
+            res.status(400).json({ error: "Meeting is no longer active" });
             return;
         }
 
@@ -483,9 +483,8 @@ export const getUsers = async (req: Request, res: Response): Promise<void> => {
             SELECT u.id, u.name, u.email, u.image FROM users u
             WHERE u.id <> ${userId}
             AND NOT EXISTS (
-                SELECT 1
-                FROM meeting_participants mp
-                WHERE mp.meeting_id = ${meetingId}
+                SELECT 1 FROM meeting_participants mp
+                WHERE mp.meeting_id = ${meeting.id}
                 AND mp.user_id = u.id
                 AND mp.left_at IS NULL
             )
