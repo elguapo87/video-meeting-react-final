@@ -19,10 +19,40 @@ type MeetingServer = Server<
 // Room state: roomId -> Map<socketId, participant>
 const rooms = new Map<string, Map<string, Participant>>();
 
+// Global presence: userId -> Set of connected socket IDs
+const onlineUsers = new Map<string, Set<string>>();
+
 export function setupSocketIO(io: MeetingServer): void {
     io.on("connection", (socket) => {
+        // GLOBAL USER PRESENCE
+        const userId = socket.data.userId as string;
+
+        let userSockets = onlineUsers.get(userId);
+
+        const isFirstConnection = !userSockets;
+
+        if (!userSockets) {
+            userSockets = new Set<string>();
+            onlineUsers.set(userId, userSockets);
+        }
+
+        userSockets.add(socket.id);
+
+        // Send the current online users to the newly connected client.
+        // Exclude the current user from their own online list.
+        socket.emit(
+            "online-users",
+            Array.from(onlineUsers.keys()).filter(id => id !== userId)
+        );
+
+        // Notify other users only when this is the user's first connection.
+        if (isFirstConnection) {
+            socket.broadcast.emit("user-online", { userId });
+        }
+
         let currentRoomId: string | null = null;
         let currentUser: Participant | null = null;
+
 
         const leaveCurrentRoom = async () => {
             const roomId = currentRoomId;
@@ -31,7 +61,6 @@ export function setupSocketIO(io: MeetingServer): void {
             if (!roomId) return;
 
             // Reset socket-specific meeting state first.
-            // This also prevents duplicate cleanup.
             currentRoomId = null;
             currentUser = null;
 
@@ -39,6 +68,33 @@ export function setupSocketIO(io: MeetingServer): void {
 
             if (roomParticipants) {
                 roomParticipants.delete(socket.id);
+
+                // Check whether the same user still has another socket
+                // connected to this meeting.
+                const userStillInRoom = participant?.userId
+                    ? Array.from(roomParticipants.values()).some(
+                        p => p.userId === participant.userId
+                    )
+                    : false;
+
+                // Update the database only when the user's last
+                // socket in this meeting has left.
+                if (participant?.userId && !userStillInRoom) {
+                    try {
+                        await sql`
+                    UPDATE meeting_participants
+                    SET left_at = NOW()
+                    WHERE meeting_id = (
+                        SELECT id FROM meetings
+                        WHERE meeting_id = ${roomId}
+                    )
+                    AND user_id = ${participant.userId}
+                    AND left_at IS NULL
+                `;
+                    } catch (error) {
+                        console.error("Error updating participant leave time:", error);
+                    }
+                }
 
                 if (roomParticipants.size === 0) {
                     rooms.delete(roomId);
@@ -131,12 +187,14 @@ export function setupSocketIO(io: MeetingServer): void {
                             SELECT id FROM meeting_participants
                             WHERE meeting_id = ${meeting.id}
                             AND user_id = ${userId}
+                            AND left_at IS NULL
                         `
                         : await sql`
                             SELECT id FROM meeting_participants
                             WHERE meeting_id = ${meeting.id}
                             AND user_id IS NULL
                             AND name = ${participant.userName}
+                            AND left_at IS NULL
                         `;
 
                 // Insert participant if not already present
@@ -323,8 +381,26 @@ export function setupSocketIO(io: MeetingServer): void {
         });
 
         // DISCONNECT
+        // DISCONNECT
         socket.on("disconnect", () => {
+            // Clean up meeting participation.
             void leaveCurrentRoom();
+
+            // Clean up global user presence.
+            const userId = socket.data.userId as string;
+
+            const userSockets = onlineUsers.get(userId);
+
+            if (!userSockets) return;
+
+            userSockets.delete(socket.id);
+
+            // Only mark the user offline when their last socket disconnects.
+            if (userSockets.size === 0) {
+                onlineUsers.delete(userId);
+
+                socket.broadcast.emit("user-offline", { userId });
+            }
         });
     });
 }

@@ -75,6 +75,10 @@ export interface ClientToServerEvents {
 }
 
 export interface ServerToClientEvents {
+    "online-users": (userIds: string[]) => void;
+    "user-online": (data: { userId: string }) => void;
+    "user-offline": (data: { userId: string }) => void;
+
     "meeting-ended": (data: {
         message: string;
     }) => void;

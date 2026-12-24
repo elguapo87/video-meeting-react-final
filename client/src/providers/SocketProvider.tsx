@@ -15,7 +15,7 @@ const SocketProvider = ({ children }: { children: ReactNode }) => {
 
         connectSocket(getToken);
 
-        const handleConnect = () => {                         //
+        const handleConnect = () => {                         
             console.log("Socket connected:", socket.id);
         };
 
@@ -28,8 +28,8 @@ const SocketProvider = ({ children }: { children: ReactNode }) => {
 
         return () => {
             socket.disconnect();
-            socket.off("connect", handleConnect);            //
-            socket.off("connect_error", handleConnectError); //
+            socket.off("connect", handleConnect);            
+            socket.off("connect_error", handleConnectError); 
         }
     }, [isLoaded, isSignedIn, getToken]);
 

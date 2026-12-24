@@ -1,10 +1,11 @@
 import { ArrowDownIcon, ArrowUpIcon, UserIcon } from 'lucide-react'
 import type { InvitePanelProps, MeetingUser } from '../../types/types'
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { useAuth } from '@clerk/react';
 import api from '../../config/api';
 import { AxiosError } from 'axios';
 import toast from 'react-hot-toast';
+import { AppContext } from '../../context/AppContext';
 
 const InvitePanel = ({
     meeting,
@@ -19,7 +20,15 @@ const InvitePanel = ({
     const { getToken } = useAuth();
     const [users, setUsers] = useState<MeetingUser[]>([]);
 
+    const appContext = useContext(AppContext);
+    if (!appContext) throw new Error("InvitePanel must be within AppContextProvider");
+    const { onlineUsers } = appContext;
+
+    const isHost = meeting?.host.id === user?.id;
+
     useEffect(() => {
+         if (!isHost) return;
+
         const fetchUsers = async () => {
             try {
                 const token = await getToken();
@@ -38,9 +47,15 @@ const InvitePanel = ({
         };
 
         fetchUsers();
-    }, [meetingId, getToken]);
-
-    console.log(users);
+    }, [meetingId, getToken, isHost]);
+    
+    // const formattedUsers = users.map((user) => ({
+    //     ...user,
+    //     status: onlineUsers.includes(user.id!) 
+    //         ? "online"
+    //         : "offline"
+    // }));
+    console.log(onlineUsers);
 
     const dummyUsers = [
         {
