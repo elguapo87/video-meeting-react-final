@@ -134,180 +134,296 @@ const useWebRTC = ({ roomId, user, onMeetingEnded, enabled = true }: WebRTCProps
     }, []);
 
     // Main WebRTC & Socket signaling setup effect
+
     useEffect(() => {
         if (!roomId || !user || !enabled) return;
 
         let isMounted = true;
         const peers = peersRef.current;
 
-        const startSession = async () => {
-            const stream = await initLocalStream();
-
+        // Join the meeting whenever the global socket connects.
+        // This also handles Socket.IO reconnections.
+        const handleConnect = () => {
             if (!isMounted) return;
 
-            if (!socket.connected) {
-                socket.connect();
-            }
-
-            // 1. Receive all existing users in room
-            socket.on("all-users", (existingUsers: Participant[]) => {
-                setParticipants(existingUsers);
-
-                existingUsers.forEach((existingUser: Participant) => {
-                    const peer = createPeerConnection(existingUser.socketId, existingUser);
-
-                    if (!peer) return;
-
-                    peer.createOffer()
-                        .then((offer) => peer.setLocalDescription(offer))
-                        .then(() => {
-                            socket.emit("offer", {
-                                targetSocketId: existingUser.socketId,
-                                callerSocketId: socket.id,
-                                sdp: peer.localDescription,
-                            });
-                        })
-                        .catch((err) => console.error("Error creating offer:", err));
-                });
-            });
-
-            // 2. Someone new joined -> add to state
-            socket.on("user-joined", (newUser: Participant) => {
-                toast(`${newUser.userName} joined the meeting`, { icon: "👋" });
-
-                setParticipants((prev) => {
-                    if (prev.some((p) => p.socketId === newUser.socketId)) {
-                        return prev;
-                    }
-
-                    return [...prev, newUser];
-                });
-
-                createPeerConnection(newUser.socketId, newUser);
-            });
-
-            // 3. Receive offer from caller
-            socket.on("offer", async ({ callerSocketId, sdp, callerUser }) => {
-                const peer = createPeerConnection(callerSocketId, callerUser);
-                try {
-                    if (!peer) return;
-
-                    await peer.setRemoteDescription(new RTCSessionDescription(sdp));
-                    const answer = await peer.createAnswer();
-                    await peer.setLocalDescription(answer);
-
-                    socket.emit("answer", {
-                        targetSocketId: callerSocketId,
-                        responderSocketId: socket.id,
-                        sdp: peer.localDescription,
-                    });
-                } catch (err) {
-                    console.error("Error handling offer:", err);
-                }
-            });
-
-            // 4. Receive answer from responder
-            socket.on("answer", async ({ responderSocketId, sdp }) => {
-                const peer = peersRef.current.get(responderSocketId);
-                if (peer) {
-                    try {
-                        await peer.setRemoteDescription(new RTCSessionDescription(sdp));
-                    } catch (err) {
-                        console.error("Error setting remote description from answer:", err);
-                    }
-                }
-            });
-
-            // 5. Receive ICE candidate
-            socket.on("ice-candidate", async ({ senderSocketId, candidate }) => {
-                const peer = peersRef.current.get(senderSocketId);
-                if (peer && candidate) {
-                    try {
-                        await peer.addIceCandidate(new RTCIceCandidate(candidate));
-                    } catch (err) {
-                        console.error("Error adding ICE candidate:", err);
-                    }
-                }
-            });
-
-            // 6. Handle peer audio toggle
-            socket.on("user-toggled-audio", ({ socketId, audioEnabled }) => {
-                setRemoteUsers((prev) => prev.map((u) => (u.socketId === socketId ? { ...u, audioEnabled } : u)));
-            });
-
-            // 7. Handle peer video toggle
-            socket.on("user-toggled-video", ({ socketId, videoEnabled }) => {
-                setRemoteUsers((prev) => prev.map((u) => (u.socketId === socketId ? { ...u, videoEnabled } : u)));
-            });
-
-            // 8. Handle peer left
-            socket.on("user-left", ({ socketId, user: leftUser }) => {
-                if (leftUser) {
-                    toast(`${leftUser.userName} left the meeting`);
-                }
-
-                setParticipants((prev) =>
-                    prev.filter((p) => p.socketId !== socketId)
-                );
-
-                const peer = peersRef.current.get(socketId);
-
-                if (peer) {
-                    peer.close();
-                    peersRef.current.delete(socketId);
-                }
-
-                setRemoteUsers((prev) =>
-                    prev.filter((u) => u.socketId !== socketId)
-                );
-            });
-
-            // 9. Handle meeting ended by host
-            socket.on("meeting-ended", ({ message }) => {
-                toast.error(message || "This meeting has ended");
-                if (onMeetingEnded) {
-                    onMeetingEnded();
-                }
-            });
-
-            // Emit join room
             socket.emit("join-room", {
                 roomId,
                 user,
-                audioEnabled: Boolean(stream?.getAudioTracks().length),
-                videoEnabled: Boolean(stream?.getVideoTracks().length),
+                audioEnabled: Boolean(localStreamRef.current?.getAudioTracks().length),
+                videoEnabled: Boolean(localStreamRef.current?.getVideoTracks().length),
             });
         };
 
-        startSession();
+        // 1. Receive all existing users in room
+        const handleAllUsers = (existingUsers: Participant[]) => {
+            if (!isMounted) return;
 
-        // Cleanup on leave/unmount
-        return () => {
-            isMounted = false;
+            setParticipants(existingUsers);
 
-            // Stop local tracks
-            if (localStreamRef.current) {
-                localStreamRef.current.getTracks().forEach((track) => track.stop());
+            existingUsers.forEach((existingUser) => {
+                const peer = createPeerConnection(
+                    existingUser.socketId,
+                    existingUser
+                );
+
+                if (!peer) return;
+
+                peer.createOffer()
+                    .then((offer) => peer.setLocalDescription(offer))
+                    .then(() => {
+                        socket.emit("offer", {
+                            targetSocketId: existingUser.socketId,
+                            callerSocketId: socket.id!,
+                            sdp: peer.localDescription!,
+                        });
+                    })
+                    .catch((err) => console.error("Error creating offer:", err));
+            });
+        };
+
+        // 2. Someone new joined
+        const handleUserJoined = (newUser: Participant) => {
+            if (!isMounted) return;
+
+            toast(`${newUser.userName} joined the meeting`, {
+                icon: "👋",
+            });
+
+            setParticipants((prev) => {
+                if (prev.some((p) => p.socketId === newUser.socketId)) {
+                    return prev;
+                }
+
+                return [...prev, newUser];
+            });
+
+            createPeerConnection(newUser.socketId, newUser);
+        };
+
+        // 3. Receive offer
+        const handleOffer = async ({
+            callerSocketId,
+            sdp,
+            callerUser,
+        }: {
+            callerSocketId: string;
+            sdp: RTCSessionDescriptionInit;
+            callerUser: Participant | null;
+        }) => {
+            if (!isMounted) return;
+
+            const peer = createPeerConnection(
+                callerSocketId,
+                callerUser as Participant
+            );
+
+            try {
+                if (!peer) return;
+
+                await peer.setRemoteDescription(
+                    new RTCSessionDescription(sdp)
+                );
+
+                const answer = await peer.createAnswer();
+                await peer.setLocalDescription(answer);
+
+                socket.emit("answer", {
+                    targetSocketId: callerSocketId,
+                    responderSocketId: socket.id!,
+                    sdp: peer.localDescription!,
+                });
+            } catch (err) {
+                console.error("Error handling offer:", err);
+            }
+        };
+
+        // 4. Receive answer
+        const handleAnswer = async ({
+            responderSocketId,
+            sdp,
+        }: {
+            responderSocketId: string;
+            sdp: RTCSessionDescriptionInit;
+        }) => {
+            const peer = peersRef.current.get(responderSocketId);
+
+            if (peer && isMounted) {
+                try {
+                    await peer.setRemoteDescription(
+                        new RTCSessionDescription(sdp)
+                    );
+                } catch (err) {
+                    console.error(
+                        "Error setting remote description from answer:",
+                        err
+                    );
+                }
+            }
+        };
+
+        // 5. Receive ICE candidate
+        const handleIceCandidate = async ({
+            senderSocketId,
+            candidate,
+        }: {
+            senderSocketId: string;
+            candidate: RTCIceCandidateInit;
+        }) => {
+            const peer = peersRef.current.get(senderSocketId);
+
+            if (peer && candidate && isMounted) {
+                try {
+                    await peer.addIceCandidate(
+                        new RTCIceCandidate(candidate)
+                    );
+                } catch (err) {
+                    console.error("Error adding ICE candidate:", err);
+                }
+            }
+        };
+
+        // 6. Handle audio toggle
+        const handleAudioToggle = ({
+            socketId,
+            audioEnabled,
+        }: {
+            socketId: string;
+            audioEnabled: boolean;
+        }) => {
+            setRemoteUsers((prev) =>
+                prev.map((u) =>
+                    u.socketId === socketId ? { ...u, audioEnabled } : u
+                )
+            );
+        };
+
+        // 7. Handle video toggle
+        const handleVideoToggle = ({
+            socketId,
+            videoEnabled,
+        }: {
+            socketId: string;
+            videoEnabled: boolean;
+        }) => {
+            setRemoteUsers((prev) =>
+                prev.map((u) =>
+                    u.socketId === socketId ? { ...u, videoEnabled } : u
+                )
+            );
+        };
+
+        // 8. Handle participant leaving
+        const handleUserLeft = ({
+            socketId,
+            user: leftUser,
+        }: {
+            socketId: string;
+            user: Participant | null;
+        }) => {
+            if (leftUser) {
+                toast(`${leftUser.userName} left the meeting`);
             }
 
-            // Close all peer connections
+            setParticipants((prev) =>
+                prev.filter((p) => p.socketId !== socketId)
+            );
+
+            const peer = peersRef.current.get(socketId);
+
+            if (peer) {
+                peer.close();
+                peersRef.current.delete(socketId);
+            }
+
+            setRemoteUsers((prev) =>
+                prev.filter((u) => u.socketId !== socketId)
+            );
+        };
+
+        // 9. Handle meeting ended
+        const handleMeetingEnded = ({ message }: { message: string }) => {
+            toast.error(message || "This meeting has ended");
+
+            if (onMeetingEnded) {
+                onMeetingEnded();
+            }
+        };
+
+        // Handle temporary socket disconnection.
+        // The SocketProvider will handle reconnection.
+        const handleSocketDisconnect = () => {
             peers.forEach((peer) => peer.close());
             peers.clear();
 
-            // Off socket listeners
-            socket.off("all-users");
-            socket.off("user-joined");
-            socket.off("offer");
-            socket.off("answer");
-            socket.off("ice-candidate");
-            socket.off("user-toggled-audio");
-            socket.off("user-toggled-video");
-            socket.off("user-left");
-            socket.off("meeting-ended");
-
-            socket.disconnect();
+            setParticipants([]);
+            setRemoteUsers([]);
         };
-    }, [roomId, user, user?.id, enabled, createPeerConnection, initLocalStream, onMeetingEnded]);
+
+        // Register meeting-specific listeners
+        socket.on("all-users", handleAllUsers);
+        socket.on("user-joined", handleUserJoined);
+        socket.on("offer", handleOffer);
+        socket.on("answer", handleAnswer);
+        socket.on("ice-candidate", handleIceCandidate);
+        socket.on("user-toggled-audio", handleAudioToggle);
+        socket.on("user-toggled-video", handleVideoToggle);
+        socket.on("user-left", handleUserLeft);
+        socket.on("meeting-ended", handleMeetingEnded);
+        socket.on("disconnect", handleSocketDisconnect);
+        socket.on("connect", handleConnect);
+
+        const startSession = async () => {
+            const stream = await initLocalStream();
+
+            if (!isMounted) {
+                stream?.getTracks().forEach((track) => track.stop());
+                return;
+            }
+
+            // Do not connect the socket here.
+            // SocketProvider owns the global connection.
+            if (socket.connected) {
+                handleConnect();
+            }
+            // Otherwise, handleConnect will run when the socket connects.
+        };
+
+        void startSession();
+
+        return () => {
+            isMounted = false;
+
+            // Leave the meeting, but preserve the global socket connection.
+            if (socket.connected) {
+                socket.emit("leave-room", { roomId });
+            }
+
+            // Stop local media tracks
+            if (localStreamRef.current) {
+                localStreamRef.current.getTracks().forEach((track) => track.stop());
+                localStreamRef.current = null;
+            }
+
+            setLocalStream(null);
+
+            // Close peer connections
+            peers.forEach((peer) => peer.close());
+            peers.clear();
+
+            // Remove only this hook's listeners
+            socket.off("all-users", handleAllUsers);
+            socket.off("user-joined", handleUserJoined);
+            socket.off("offer", handleOffer);
+            socket.off("answer", handleAnswer);
+            socket.off("ice-candidate", handleIceCandidate);
+            socket.off("user-toggled-audio", handleAudioToggle);
+            socket.off("user-toggled-video", handleVideoToggle);
+            socket.off("user-left", handleUserLeft);
+            socket.off("meeting-ended", handleMeetingEnded);
+            socket.off("disconnect", handleSocketDisconnect);
+            socket.off("connect", handleConnect);
+        };
+    }, [roomId, user, enabled, createPeerConnection, initLocalStream, onMeetingEnded,]);
 
     const toggleAudio = () => {
         if (localStreamRef.current) {

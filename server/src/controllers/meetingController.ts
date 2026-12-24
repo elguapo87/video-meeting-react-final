@@ -20,8 +20,6 @@ const generatedMeetingId = () => {
 // Create meeting 
 export const createMeeting = async (req: Request, res: Response): Promise<void> => {
     try {
-        console.log("[Backend] createMeeting entered");
-
         const userId = req.user?.id;
 
         const { title } = req.body;
@@ -46,8 +44,6 @@ export const createMeeting = async (req: Request, res: Response): Promise<void> 
             AND created_at >= DATE_TRUNC('month', NOW())
             AND created_at < DATE_TRUNC('month', NOW()) + INTERVAL '1 month'
         `;
-
-        console.log("[Backend] Monthly count query completed");
 
         const monthlyCount = Number(monthlyCountResult[0]?.count ?? 0)
 

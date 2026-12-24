@@ -68,6 +68,10 @@ export interface ClientToServerEvents {
     "end-meeting": (data: {
         roomId: string;
     }) => void;
+
+    "leave-room": (data: {
+        roomId: string;
+    }) => void;
 }
 
 export interface ServerToClientEvents {

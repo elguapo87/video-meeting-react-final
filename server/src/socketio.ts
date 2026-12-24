@@ -24,6 +24,35 @@ export function setupSocketIO(io: MeetingServer): void {
         let currentRoomId: string | null = null;
         let currentUser: Participant | null = null;
 
+        const leaveCurrentRoom = async () => {
+            const roomId = currentRoomId;
+            const participant = currentUser;
+
+            if (!roomId) return;
+
+            // Reset socket-specific meeting state first.
+            // This also prevents duplicate cleanup.
+            currentRoomId = null;
+            currentUser = null;
+
+            const roomParticipants = rooms.get(roomId);
+
+            if (roomParticipants) {
+                roomParticipants.delete(socket.id);
+
+                if (roomParticipants.size === 0) {
+                    rooms.delete(roomId);
+                } else {
+                    socket.to(roomId).emit("user-left", {
+                        socketId: socket.id,
+                        user: participant
+                    });
+                }
+            }
+
+            await socket.leave(roomId);
+        };
+
         // JOIN MEETING ROOM
         socket.on("join-room", async ({ roomId, user, audioEnabled = true, videoEnabled = true }) => {
             try {
@@ -69,9 +98,11 @@ export function setupSocketIO(io: MeetingServer): void {
                 }
 
                 // Identify participant
-                const userId = user?.id ?? null;
+                // const userId = user?.id ?? null;
+                const userId = socket.data.userId;
 
-                const isHost = Boolean(userId && meeting.host_id === userId);
+                // const isHost = Boolean(userId && meeting.host_id === userId);
+                const isHost = meeting.host_id === userId;
 
                 const participant: Participant = {
                     socketId: socket.id,
@@ -94,7 +125,7 @@ export function setupSocketIO(io: MeetingServer): void {
                 roomParticipants.set(socket.id, participant);
 
                 // Check whether participant already exists in DB
-                const existingParicipants =
+                const existingParticipants =
                     userId
                         ? await sql`
                             SELECT id FROM meeting_participants
@@ -109,7 +140,7 @@ export function setupSocketIO(io: MeetingServer): void {
                         `;
 
                 // Insert participant if not already present
-                if (existingParicipants.length === 0) {
+                if (existingParticipants.length === 0) {
                     await sql`
                         INSERT INTO meeting_participants (meeting_id, user_id, name, joined_at)
                         VALUES (${meeting.id}, ${userId}, ${participant.userName}, NOW())
@@ -257,6 +288,13 @@ export function setupSocketIO(io: MeetingServer): void {
             }
         });
 
+        // LEAVE MEETING ROOM
+        socket.on("leave-room", async ({ roomId }) => {
+            if (currentRoomId !== roomId) return;
+
+            await leaveCurrentRoom();
+        });
+
         // END MEETING
         socket.on("end-meeting", async ({ roomId }) => {
             try {
@@ -286,22 +324,7 @@ export function setupSocketIO(io: MeetingServer): void {
 
         // DISCONNECT
         socket.on("disconnect", () => {
-            if (!currentRoomId) return;
-
-            const roomParticipants = rooms.get(currentRoomId);
-
-            if (!roomParticipants) return;
-
-            roomParticipants.delete(socket.id);
-
-            if (roomParticipants.size === 0) {
-                rooms.delete(currentRoomId);
-            } else {
-                socket.to(currentRoomId).emit("user-left", {
-                    socketId: socket.id,
-                    user: currentUser
-                });
-            }
+            void leaveCurrentRoom();
         });
     });
 }

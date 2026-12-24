@@ -6,10 +6,10 @@ import cookieParser from "cookie-parser";
 import { initDB } from "./config/db";
 import { handleClerkWebhook } from "./controllers/webhookController";
 import { clerkMiddleware } from "@clerk/express";
+import { verifyToken } from "@clerk/backend";
 import meetingRouter from "./routes/meetingRoutes";
 import { Server } from "socket.io";
 import { setupSocketIO } from "./socketio";
-import { verifyToken } from "@clerk/backend";
 
 dotenv.config();
 
@@ -44,13 +44,11 @@ const io = new Server(server, {
 io.use(async (socket, next) => {
     try {
         const token = socket.handshake.auth?.token;
-
         if (typeof token !== "string" || !token) {
             return next(new Error("Authentication required"));
         }
 
         const secretKey = process.env.CLERK_SECRET_KEY;
-
         if (!secretKey) {
             throw new Error("CLERK_SECRET_KEY is not configured");
         }
@@ -59,7 +57,6 @@ io.use(async (socket, next) => {
             secretKey,
             authorizedParties: allowedOrigins
         });
-
         if (!payload.sub) {
             return next(new Error("Invalid authentication token"));
         }
