@@ -13,6 +13,7 @@ import api from "../config/api";
 import { AxiosError } from "axios";
 import Loader from "../components/Loader";
 import InvitePanel from "../components/meeting/InvitePanel";
+import InputModal from "../components/meeting/InputModal";
 
 const MeetingRoom = () => {
   const { meetingId } = useParams() as { meetingId: string };
@@ -149,6 +150,8 @@ const MeetingRoom = () => {
             setIsInputOpen={setIsInputOpen}
             setSelectedUser={setSelectedUser}
             meetingId={meetingId}
+            isHost={isHost}
+            participants={participants}
           />
 
         </div>
@@ -204,51 +207,12 @@ const MeetingRoom = () => {
       />
 
       {/* Input modal */}
-      {isInputOpen && (
-        <div className="absolute inset-0 z-50 flex items-center justify-center">
-
-          {/* Background overlay */}
-          <div
-            className="absolute inset-0 bg-black/20 backdrop-blur-sm"
-            onClick={() => setIsInputOpen(false)}
-          />
-
-          {/* Modal content */}
-          <div className="relative z-10 w-fit bg-white rounded-2xl shadow-xl p-6">
-
-            <div className="mb-5 text-center flex items-center gap-2 justify-center">
-              <span className="text-slate-600 text-lg">Invite</span>
-              <span className="text-slate-900 text-xl">
-                {selectedUser?.name}
-              </span>
-            </div>
-
-            <p className="mb-5 text-slate-600 text-center text-base">
-              Share this meeting invitation
-            </p>
-
-            <div className="mb-8 flex items-center gap-1 justify-center">
-              <span className="text-slate-600 text-lg">Meeting ID:</span>
-              <span className="text-slate-900 text-xl">{meetingId}</span>
-            </div>
-
-            <div className="flex justify-between">
-              <button
-                onClick={() => setIsInputOpen(false)}
-                className="text-sm rounded-full bg-red-500 px-3 py-1 font-semibold cursor-pointer text-white"
-              >
-                Cancel
-              </button>
-
-              <button
-                className="text-sm rounded-full bg-green-500 px-3 py-1 font-semibold cursor-pointer text-white"
-              >
-                Send Invitation
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <InputModal 
+        isInputOpen={isInputOpen} 
+        setIsInputOpen={setIsInputOpen} 
+        selectedUser={selectedUser}
+        meetingId={meetingId}
+      />
     </div>
   )
 }

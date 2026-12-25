@@ -171,6 +171,7 @@ export type MeetingUser = {
     name: string;
     email: string;
     image: string;
+    status?: string;
 };
 
 export type InvitePanelProps = {
@@ -181,5 +182,14 @@ export type InvitePanelProps = {
     isInputOpen: boolean;
     setIsInputOpen: React.Dispatch<React.SetStateAction<boolean>>;
     setSelectedUser: React.Dispatch<React.SetStateAction<MeetingUser | null>>;
+    meetingId: string;
+    isHost: boolean;
+    participants: Participant[];
+};
+
+export type InputModalProps = {
+    isInputOpen: boolean; 
+    setIsInputOpen: React.Dispatch<React.SetStateAction<boolean>>;
+    selectedUser: MeetingUser | null;
     meetingId: string;
 };

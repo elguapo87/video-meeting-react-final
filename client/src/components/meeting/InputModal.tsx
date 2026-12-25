@@ -1,0 +1,83 @@
+import { useState } from "react";
+import toast from "react-hot-toast";
+import type { InputModalProps } from "../../types/types";
+
+const InputModal = ({ isInputOpen, setIsInputOpen, selectedUser, meetingId }: InputModalProps) => {
+      const [loading, setLoading] = useState(false);
+
+    const handleSubmit = async () => {
+        try {
+            setLoading(true);
+            // const token = await getToken();
+
+            // const {data} = await api.post(`/`, {meetingId}, {
+            //   headers: {Authorization: `Bearer ${token}`}
+            // });
+
+            toast.success("Meeting invitation send");
+            setIsInputOpen(false);
+        } catch (error) {
+
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    console.log(selectedUser);
+    
+
+    return (
+        <>
+            {isInputOpen && (
+                <form onSubmit={handleSubmit} className="absolute inset-0 z-50 flex items-center justify-center">
+
+                    {/* Background overlay */}
+                    <div
+                        className="absolute inset-0 bg-black/20 backdrop-blur-sm"
+                        onClick={() => setIsInputOpen(false)}
+                    />
+
+                    {/* Modal content */}
+                    <div className="relative z-10 w-fit bg-white rounded-2xl shadow-xl p-6">
+
+                        <div className="mb-5 text-center flex items-center gap-2 justify-center">
+                            <span className="text-slate-600 text-lg">Invite</span>
+                            <span className="text-slate-900 text-xl">
+                                {selectedUser?.name}
+                            </span>
+                        </div>
+
+                        <p className="mb-5 text-slate-600 text-center text-base">
+                            Share this meeting invitation
+                        </p>
+
+                        <div className="mb-8 flex items-center gap-1 justify-center">
+                            <span className="text-slate-600 text-lg">Meeting ID:</span>
+                            <span className="text-slate-900 text-xl">{meetingId}</span>
+                        </div>
+
+                        <div className="flex justify-between">
+                            <button
+                                onClick={() => setIsInputOpen(false)}
+                                className="text-sm rounded-full bg-red-500 px-3 py-1 font-semibold cursor-pointer text-white"
+                            >
+                                Cancel
+                            </button>
+
+                            <button
+                                type="submit"
+                                className={`text-sm rounded-full bg-green-500 px-3 py-1 font-semibold
+                                    cursor-pointer text-white ${loading ? "opacity-50 cursor-not-allowed" : ""}`}
+                                disabled={loading}
+                            >
+                                Send Invitation
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            )}
+        </>
+    )
+}
+
+export default InputModal

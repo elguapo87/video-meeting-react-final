@@ -436,7 +436,7 @@ export const deleteSession = async (req: Request, res: Response): Promise<void> 
 
     } catch (error) {
         console.error("Error deleting meeting:", error);
-        res.status(500).json({ success: false, message: "Failed to delete meeting" });
+        res.status(500).json({ message: "Failed to delete meeting" });
     }
 };
 
@@ -491,6 +491,127 @@ export const getUsers = async (req: Request, res: Response): Promise<void> => {
 
     } catch (error) {
         console.error("Error fetching users:", error);
-        res.status(500).json({ success: false, message: "Failed to fetch users" });
+        res.status(500).json({ message: "Failed to fetch users" });
+    }
+};
+
+export const sendMeetingInvitation = async (req: Request, res: Response): Promise<void> => {
+    try {
+        const userId = req.user?.id;
+        const { meetingId } = req.params;
+        const { inviteeId } = req.body;
+
+
+        if (!meetingId || !inviteeId) {
+            res.status(400).json({ error: "Meeting ID and invitee ID are required" });
+            return;
+        }
+
+        // Find the meeting using its public meeting ID.
+        const meetings = await sql`
+            SELECT id, meeting_id, title, host_id, title, status FROM meetings
+            WHERE meeting_id = ${meetingId}
+        `;
+
+        if (meetings.length === 0) {
+            res.status(404).json({ error: "Meeting not found" });
+            return;
+        }
+
+        const meeting = meetings[0];
+
+        // Only the meeting host can send invitations.
+        if (meeting.host_id !== userId) {
+            res.status(403).json({ error: "Only the host can send meeting invitations" });
+            return;
+        }
+
+        if (meeting.status !== "active") {
+            res.status(400).json({ error: "Cannot invite users to an inactive meeting" });
+            return;
+        }
+
+        // Make sure the invitee exists.
+        const invitees = await sql`
+            SELECT id, name, email FROM users
+            WHERE id = ${inviteeId}
+        `;
+
+        if (invitees.length === 0) {
+            res.status(404).json({ error: "User not found" });
+            return;
+        }
+
+        if (inviteeId === userId) {
+            res.status(400).json({ error: "You cannot invite yourself" });
+            return;
+        }
+
+        // Do not invite someone who is already in the meeting.
+        const activeParticipants = await sql`
+            SELECT id FROM meeting_participants
+            WHERE meeting_id = ${meetingId}
+            AND user_id = ${inviteeId}
+            AND left_at IS NULL
+        `;
+
+        if (activeParticipants.length > 0) {
+            res.status(409).json({ error: "This user is already in the meeting" });
+            return;
+        }
+
+        // Expire any previous pending invitation whose expiry has passed.
+        await sql`
+            UPDATE meeting_invitations
+            SET status = 'expired'
+            WHERE meeting_id = ${meetingId}
+            AND invitee_id = ${inviteeId}
+            AND status = 'pending'
+            AND expires_at <= NOW()
+        `;
+
+        // Create the invitation
+        const invitations = await sql`
+            INSERT INTO meeting_invitations (meeting_id, inviter_id, invitee_id)
+            VALUES (${meetingId}, ${userId}, ${inviteeId})
+            RETURNING id, status, created_at, expires_at
+        `;
+
+        const invitation = invitations[0];
+
+        res.status(201).json({
+            invitation: {
+                id: invitation.id,
+                meetingId: meeting.meeting_id,
+                meetingTitle: meeting.title,
+                inviter: {
+                    id: userId
+                },
+                invitee: {
+                    id: invitees[0].id,
+                    name: invitees[0].name,
+                    email: invitees[0].email
+                },
+                status: invitation.status,
+                createdAt: invitation.created_at,
+                expiresAt: invitation.expires_at
+            }
+        });
+
+    } catch (error) {
+        const dbError = error as { code?: string };
+
+        if (dbError.code === "23505") {
+            res.status(409).json({
+                error: "A pending invitation already exists for this user"
+            });
+            return;
+        }
+
+        console.error("Error sending meeting invitation:", error);
+
+        res.status(500).json({
+            error: "Failed to send meeting invitation"
+        });
     }
 };

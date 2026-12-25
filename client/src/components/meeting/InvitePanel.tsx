@@ -9,12 +9,13 @@ import { AppContext } from '../../context/AppContext';
 
 const InvitePanel = ({
     meeting,
-    user,
     isInviteOpen,
     setIsInviteOpen,
     setIsInputOpen,
     setSelectedUser,
-    meetingId
+    meetingId,
+    isHost,
+    participants
 }: InvitePanelProps) => {
 
     const { getToken } = useAuth();
@@ -24,10 +25,8 @@ const InvitePanel = ({
     if (!appContext) throw new Error("InvitePanel must be within AppContextProvider");
     const { onlineUsers } = appContext;
 
-    const isHost = meeting?.host.id === user?.id;
-
     useEffect(() => {
-         if (!isHost) return;
+        if (!isHost) return;
 
         const fetchUsers = async () => {
             try {
@@ -48,40 +47,21 @@ const InvitePanel = ({
 
         fetchUsers();
     }, [meetingId, getToken, isHost]);
-    
-    // const formattedUsers = users.map((user) => ({
-    //     ...user,
-    //     status: onlineUsers.includes(user.id!) 
-    //         ? "online"
-    //         : "offline"
-    // }));
-    console.log(onlineUsers);
 
-    const dummyUsers = [
-        {
-            id: "1",
-            name: "John Doe",
-            email: "john@example.com",
-            status: "online",
-            image: ""
-        },
-        {
-            id: "2",
-            name: "Jane Smith",
-            email: "jane@example.com",
-            status: "offline",
-            image: ""
-        },
-        {
-            id: "3",
-            name: "Ivan Drago",
-            email: "drago@example.com",
-            status: "online",
-            image: ""
-        }
-    ];
+    const formattedUsers = users.filter((user) => !participants.some((p) => p.userId === user.id)).map((user) => ({
+        ...user,
+        status: onlineUsers.includes(user.id!)
+            ? "online"
+            : "offline"
+    }));
+
 
     const handleInvite = (selected: MeetingUser) => {
+        if (selected.status !== "online") {
+            toast("You can send invitation to only online users");
+            return;
+        }
+
         setSelectedUser(selected);
         setIsInputOpen(true);
         setIsInviteOpen(false);
@@ -89,7 +69,7 @@ const InvitePanel = ({
 
     return (
         <div>
-            {(meeting?.host.id === user?.id) && dummyUsers.length > 0 && (
+            {isHost && onlineUsers.length > 0 && (
                 <div onClick={() => setIsInviteOpen(prev => !prev)}>
                     {isInviteOpen ? (
                         <ArrowDownIcon size={20} className="cursor-pointer" />
@@ -105,7 +85,7 @@ const InvitePanel = ({
                     className="absolute top-18 md:top-10 right-0 md:-right-30 flex flex-col w-full
                         gap-2 rounded bg-white/80"
                 >
-                    {dummyUsers.map((user) => (
+                    {formattedUsers.map((user) => (
                         <div
                             key={user.id}
                             className="flex items-center justify-between w-full hover:bg-stone-100
