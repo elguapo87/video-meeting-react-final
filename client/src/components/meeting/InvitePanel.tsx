@@ -6,9 +6,9 @@ import api from '../../config/api';
 import { AxiosError } from 'axios';
 import toast from 'react-hot-toast';
 import { AppContext } from '../../context/AppContext';
+import { socket } from '../../config/socket';
 
 const InvitePanel = ({
-    meeting,
     isInviteOpen,
     setIsInviteOpen,
     setIsInputOpen,
@@ -48,6 +48,31 @@ const InvitePanel = ({
         fetchUsers();
     }, [meetingId, getToken, isHost]);
 
+    useEffect(() => {
+        const handleInvitationCreated = (invitation: {
+            id: number;
+            meetingId: string;
+            inviteeId: string;
+            status: "pending";
+        }) => {
+            // Only update users for this meeting.
+            if (invitation.meetingId !== meetingId) return;
+
+            setUsers((prev) =>
+                prev.map((user) =>
+                    user.id === invitation.inviteeId
+                        ? { ...user, invitation_status: "pending" }
+                        : user
+                )
+            );
+        };
+
+        socket.on("invitation-created", handleInvitationCreated);
+        return () => {
+            socket.off("invitation-created", handleInvitationCreated);
+        };
+    }, [meetingId])
+
     const formattedUsers = users.filter((user) => !participants.some((p) => p.userId === user.id)).map((user) => ({
         ...user,
         status: onlineUsers.includes(user.id!)
@@ -55,10 +80,9 @@ const InvitePanel = ({
             : "offline"
     }));
 
-
     const handleInvite = (selected: MeetingUser) => {
         if (selected.status !== "online") {
-            toast("You can send invitation to only online users");
+            toast("You can send invitation only to online users");
             return;
         }
 
@@ -99,7 +123,7 @@ const InvitePanel = ({
                                 </div>
                             </div>
 
-                            <button
+                            {/* <button
                                 onClick={() => handleInvite(user)}
                                 className={`text-sm rounded-full
                                     border-none outline-none 
@@ -108,6 +132,24 @@ const InvitePanel = ({
                                         : "bg-slate-300 px-1 py-0.5 text-stone-100"}`}
                             >
                                 {user.status === "online" ? "Online" : "Offline"}
+                            </button> */}
+
+                            <button onClick={() => handleInvite(user)} disabled={user.invitation_status === "pending"}>
+                                {user.invitation_status === "pending" ? (
+                                    <span className="rounded-full bg-yellow-100 px-2 py-1 text-sm text-yellow-700">
+                                        Pending
+                                    </span>
+                                ) : (
+                                    <span
+                                        className={`rounded-full px-2 py-1 text-sm 
+                                            cursor-pointer ${user.status === "online"
+                                            ? "bg-green-100 text-green-700"
+                                            : "bg-slate-100 text-slate-600"
+                                            }`}
+                                    >
+                                        {user.status}
+                                    </span>
+                                )}
                             </button>
                         </div>
                     ))}

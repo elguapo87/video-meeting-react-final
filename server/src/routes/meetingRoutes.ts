@@ -12,6 +12,6 @@ meetingRouter.get("/sessions/:id", protect, getSessionDetails);
 meetingRouter.get("/:meetingId/messages", protect, getMeetingMessages);
 meetingRouter.delete("/sessions/:id", protect, deleteSession);
 meetingRouter.get("/:meetingId/users", protect, getUsers);
-meetingRouter.get("/:meetingId/invitations", protect, sendMeetingInvitation);
+meetingRouter.post("/:meetingId/invitations", protect, sendMeetingInvitation);
 
 export default meetingRouter;

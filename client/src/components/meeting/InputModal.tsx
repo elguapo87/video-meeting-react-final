@@ -1,30 +1,37 @@
 import { useState } from "react";
 import toast from "react-hot-toast";
 import type { InputModalProps } from "../../types/types";
+import api from "../../config/api";
+import { useAuth } from "@clerk/react";
+import { AxiosError } from "axios";
 
 const InputModal = ({ isInputOpen, setIsInputOpen, selectedUser, meetingId }: InputModalProps) => {
-      const [loading, setLoading] = useState(false);
+    const { getToken } = useAuth();
+    const [loading, setLoading] = useState(false);
 
-    const handleSubmit = async () => {
+    const handleSubmit = async (e: React.SyntheticEvent) => {
+        e.preventDefault();
+        setLoading(true);
+
         try {
-            setLoading(true);
-            // const token = await getToken();
+            const token = await getToken();
+            if (!selectedUser) return;
 
-            // const {data} = await api.post(`/`, {meetingId}, {
-            //   headers: {Authorization: `Bearer ${token}`}
-            // });
+            await api.post(`/api/meetings/${meetingId}/invitations`, { inviteeId: selectedUser.id }, {
+                headers: { Authorization: `Bearer ${token}` }
+            });
 
             toast.success("Meeting invitation send");
             setIsInputOpen(false);
-        } catch (error) {
 
+        } catch (error) {
+            if (error instanceof AxiosError) {
+                toast.error(error.response?.data?.message || "Failed to send invitation");
+            }
         } finally {
             setLoading(false);
         }
     };
-
-    console.log(selectedUser);
-    
 
     return (
         <>

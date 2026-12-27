@@ -27,6 +27,9 @@ export function setupSocketIO(io: MeetingServer): void {
         // GLOBAL USER PRESENCE
         const userId = socket.data.userId as string;
 
+        // Each user gets a private room shared by all their connections.
+        void socket.join(`user:${userId}`);
+
         let userSockets = onlineUsers.get(userId);
 
         const isFirstConnection = !userSockets;

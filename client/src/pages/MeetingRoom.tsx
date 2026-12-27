@@ -142,11 +142,8 @@ const MeetingRoom = () => {
           </div>
 
           <InvitePanel
-            meeting={meeting}
-            user={userData}
             isInviteOpen={isInviteOpen}
             setIsInviteOpen={setIsInviteOpen}
-            isInputOpen={isInputOpen}
             setIsInputOpen={setIsInputOpen}
             setSelectedUser={setSelectedUser}
             meetingId={meetingId}

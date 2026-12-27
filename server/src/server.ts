@@ -73,6 +73,8 @@ io.use(async (socket, next) => {
 
 setupSocketIO(io);
 
+app.set("io", io);
+
 const port = Number(process.env.PORT) || 3000;
 
 async function startServer() {

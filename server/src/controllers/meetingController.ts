@@ -1,5 +1,12 @@
 import { Request, Response } from "express";
 import { sql } from "../config/db";
+import type { Server } from "socket.io";
+import type { ClientToServerEvents, ServerToClientEvents } from "../types/socket";
+
+type MeetingServer = Server<
+    ClientToServerEvents,
+    ServerToClientEvents
+>;
 
 const MONTHLY_MEETING_LIMIT = 20;
 
@@ -476,10 +483,25 @@ export const getUsers = async (req: Request, res: Response): Promise<void> => {
         }
 
         const users = await sql`
-            SELECT u.id, u.name, u.email, u.image FROM users u
+            SELECT
+                u.id,
+                u.name,
+                u.email,
+                u.image,
+                CASE
+                    WHEN mi.id IS NOT NULL THEN 'pending'
+                    ELSE 'available'
+                END AS invitation_status
+            FROM users u
+            LEFT JOIN meeting_invitations mi
+                ON mi.invitee_id = u.id
+                AND mi.meeting_id = ${meeting.id}
+                AND mi.status = 'pending'
+                AND mi.expires_at > NOW()
             WHERE u.id <> ${userId}
             AND NOT EXISTS (
-                SELECT 1 FROM meeting_participants mp
+                SELECT 1
+                FROM meeting_participants mp
                 WHERE mp.meeting_id = ${meeting.id}
                 AND mp.user_id = u.id
                 AND mp.left_at IS NULL
@@ -495,22 +517,31 @@ export const getUsers = async (req: Request, res: Response): Promise<void> => {
     }
 };
 
+
+
 export const sendMeetingInvitation = async (req: Request, res: Response): Promise<void> => {
     try {
-        const userId = req.user?.id;
+        const inviterId = req.user?.id;
         const { meetingId } = req.params;
         const { inviteeId } = req.body;
 
-
-        if (!meetingId || !inviteeId) {
-            res.status(400).json({ error: "Meeting ID and invitee ID are required" });
+        if (!inviterId) {
+            res.status(401).json({ error: "Unauthorized" });
             return;
         }
 
-        // Find the meeting using its public meeting ID.
+        if (!meetingId || !inviteeId) {
+            res.status(400).json({
+                error: "Meeting ID and invitee ID are required"
+            });
+            return;
+        }
+
+        // 1. Find the meeting using its public meeting ID.
         const meetings = await sql`
-            SELECT id, meeting_id, title, host_id, title, status FROM meetings
-            WHERE meeting_id = ${meetingId}
+            SELECT m.id, m.meeting_id, m.title, m.host_id, m.status, u.name AS host_name FROM meetings m
+            JOIN users u ON u.id = m.host_id
+            WHERE m.meeting_id = ${meetingId}
         `;
 
         if (meetings.length === 0) {
@@ -520,20 +551,25 @@ export const sendMeetingInvitation = async (req: Request, res: Response): Promis
 
         const meeting = meetings[0];
 
-        // Only the meeting host can send invitations.
-        if (meeting.host_id !== userId) {
-            res.status(403).json({ error: "Only the host can send meeting invitations" });
+        // 2. Only the meeting host can send invitations.
+        if (meeting.host_id !== inviterId) {
+            res.status(403).json({
+                error: "Only the host can send meeting invitations"
+            });
             return;
         }
 
         if (meeting.status !== "active") {
-            res.status(400).json({ error: "Cannot invite users to an inactive meeting" });
+            res.status(400).json({
+                error: "Cannot invite users to an inactive meeting"
+            });
             return;
         }
 
-        // Make sure the invitee exists.
+        // 3. Make sure the invitee exists.
         const invitees = await sql`
-            SELECT id, name, email FROM users
+            SELECT id, name, email
+            FROM users
             WHERE id = ${inviteeId}
         `;
 
@@ -542,50 +578,86 @@ export const sendMeetingInvitation = async (req: Request, res: Response): Promis
             return;
         }
 
-        if (inviteeId === userId) {
-            res.status(400).json({ error: "You cannot invite yourself" });
+        if (inviteeId === inviterId) {
+            res.status(400).json({
+                error: "You cannot invite yourself"
+            });
             return;
         }
 
-        // Do not invite someone who is already in the meeting.
+        // 4. Do not invite someone who is already in the meeting.
         const activeParticipants = await sql`
-            SELECT id FROM meeting_participants
-            WHERE meeting_id = ${meetingId}
-            AND user_id = ${inviteeId}
-            AND left_at IS NULL
+            SELECT id
+            FROM meeting_participants
+            WHERE meeting_id = ${meeting.id}
+              AND user_id = ${inviteeId}
+              AND left_at IS NULL
         `;
 
         if (activeParticipants.length > 0) {
-            res.status(409).json({ error: "This user is already in the meeting" });
+            res.status(409).json({
+                error: "This user is already in the meeting"
+            });
             return;
         }
 
-        // Expire any previous pending invitation whose expiry has passed.
+        // 5. Expire any previous pending invitation whose expiry has passed.
         await sql`
             UPDATE meeting_invitations
             SET status = 'expired'
-            WHERE meeting_id = ${meetingId}
-            AND invitee_id = ${inviteeId}
-            AND status = 'pending'
-            AND expires_at <= NOW()
+            WHERE meeting_id = ${meeting.id}
+              AND invitee_id = ${inviteeId}
+              AND status = 'pending'
+              AND expires_at <= NOW()
         `;
 
-        // Create the invitation
+        // 6. Create the invitation.
         const invitations = await sql`
-            INSERT INTO meeting_invitations (meeting_id, inviter_id, invitee_id)
-            VALUES (${meetingId}, ${userId}, ${inviteeId})
+            INSERT INTO meeting_invitations (
+                meeting_id,
+                inviter_id,
+                invitee_id
+            )
+            VALUES (
+                ${meeting.id},
+                ${inviterId},
+                ${inviteeId}
+            )
             RETURNING id, status, created_at, expires_at
         `;
 
         const invitation = invitations[0];
 
+        const io = req.app.get("io") as MeetingServer;
+
+        // Notify the invited user on all their connected devices.
+        io.to(`user:${inviteeId}`).emit("meeting-invitation", {
+            id: invitation.id,
+            meetingId: meeting.meeting_id,
+            meetingTitle: meeting.title,
+            inviter: {
+                id: inviterId,
+                name: meeting.host_name
+            },
+            expiresAt: invitation.expires_at
+        });
+
+        // Notify the inviter's other connected devices.
+        io.to(`user:${inviterId}`).emit("invitation-created", {
+            id: invitation.id,
+            meetingId: meeting.meeting_id,
+            inviteeId,
+            status: "pending"
+        });
+
         res.status(201).json({
+            message: "Meeting invitation sent successfully",
             invitation: {
                 id: invitation.id,
                 meetingId: meeting.meeting_id,
                 meetingTitle: meeting.title,
                 inviter: {
-                    id: userId
+                    id: inviterId
                 },
                 invitee: {
                     id: invitees[0].id,
@@ -599,6 +671,8 @@ export const sendMeetingInvitation = async (req: Request, res: Response): Promis
         });
 
     } catch (error) {
+        // The partial unique index prevents two pending invitations
+        // for the same meeting and invitee.
         const dbError = error as { code?: string };
 
         if (dbError.code === "23505") {

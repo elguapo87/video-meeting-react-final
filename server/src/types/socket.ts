@@ -75,6 +75,24 @@ export interface ClientToServerEvents {
 }
 
 export interface ServerToClientEvents {
+    "meeting-invitation": (invitation: {
+        id: number;
+        meetingId: string;
+        meetingTitle: string;
+        inviter: {
+            id: string;
+            name: string;
+        };
+        expiresAt: string;
+    }) => void;
+
+    "invitation-created": (invitation: {
+        id: number;
+        meetingId: string;
+        inviteeId: string;
+        status: "pending";
+    }) => void;
+
     "online-users": (userIds: string[]) => void;
     "user-online": (data: { userId: string }) => void;
     "user-offline": (data: { userId: string }) => void;

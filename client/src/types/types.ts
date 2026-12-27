@@ -172,14 +172,12 @@ export type MeetingUser = {
     email: string;
     image: string;
     status?: string;
+    invitation_status?: "available" | "pending";
 };
 
 export type InvitePanelProps = {
-    meeting: Meeting | null;
-    user: MeetingUser | null;
     isInviteOpen: boolean;
     setIsInviteOpen: React.Dispatch<React.SetStateAction<boolean>>;
-    isInputOpen: boolean;
     setIsInputOpen: React.Dispatch<React.SetStateAction<boolean>>;
     setSelectedUser: React.Dispatch<React.SetStateAction<MeetingUser | null>>;
     meetingId: string;
