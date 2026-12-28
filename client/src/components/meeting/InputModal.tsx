@@ -26,7 +26,7 @@ const InputModal = ({ isInputOpen, setIsInputOpen, selectedUser, meetingId }: In
 
         } catch (error) {
             if (error instanceof AxiosError) {
-                toast.error(error.response?.data?.message || "Failed to send invitation");
+                toast.error(error.response?.data?.error || "Failed to send invitation");
             }
         } finally {
             setLoading(false);
@@ -66,15 +66,17 @@ const InputModal = ({ isInputOpen, setIsInputOpen, selectedUser, meetingId }: In
                         <div className="flex justify-between">
                             <button
                                 onClick={() => setIsInputOpen(false)}
-                                className="text-sm rounded-full bg-red-500 px-3 py-1 font-semibold cursor-pointer text-white"
+                                className="text-sm rounded-full bg-red-500 px-3 py-1 font-semibold cursor-pointer
+                                text-white hover:bg-red-400 hover:text-white/90 duration-200 transition-all"
                             >
                                 Cancel
                             </button>
 
                             <button
                                 type="submit"
-                                className={`text-sm rounded-full bg-green-500 px-3 py-1 font-semibold
-                                    cursor-pointer text-white ${loading ? "opacity-50 cursor-not-allowed" : ""}`}
+                                className={`text-sm rounded-full bg-green-500 px-3 py-1 font-semibold cursor-pointer 
+                                text-white hover:bg-green-400 hover:text-white/90 duration-200 transition-all" 
+                                    ${loading ? "opacity-50 cursor-not-allowed" : ""}`}
                                 disabled={loading}
                             >
                                 Send Invitation

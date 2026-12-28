@@ -186,8 +186,20 @@ export type InvitePanelProps = {
 };
 
 export type InputModalProps = {
-    isInputOpen: boolean; 
+    isInputOpen: boolean;
     setIsInputOpen: React.Dispatch<React.SetStateAction<boolean>>;
     selectedUser: MeetingUser | null;
     meetingId: string;
+};
+
+export type MeetingInvitation = {
+    id: number;
+    status: string;
+    created_at: string;
+    expires_at: string;
+    meeting_id: string;
+    meeting_title: string;
+    inviter_id: string;
+    inviter_name: string;
+    inviter_image: string | null;
 };

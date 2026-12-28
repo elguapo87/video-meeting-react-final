@@ -3,9 +3,11 @@ import { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { useAuth, useUser } from "@clerk/react";
-import type { MeetingStats } from "../types/types";
+import type { MeetingInvitation, MeetingStats } from "../types/types";
 import api from "../config/api";
 import { AxiosError } from "axios";
+import InvitationList from "../components/meeting/InvitationList";
+import { socket } from "../config/socket";
 
 const Dashboard = () => {
   const { user } = useUser();
@@ -27,6 +29,8 @@ const Dashboard = () => {
   const [joinId, setJoinId] = useState("");
 
   const [stats, setStats] = useState<MeetingStats | null>(null);
+
+  const [invitations, setInvitations] = useState<MeetingInvitation[]>([]);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -57,6 +61,70 @@ const Dashboard = () => {
 
     fetchStats();
   }, [isLoaded, isSignedIn, getToken]);
+
+  useEffect(() => {
+    const fetchIncomingInvitations = async () => {
+      try {
+        const token = await getToken();
+
+        const { data } = await api.get("/api/meetings/invitations/pending", {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+
+        setInvitations(data.invitations);
+      } catch (error) {
+        if (error instanceof AxiosError) {
+          toast.error(error.response?.data?.error || error.message);
+        }
+      }
+    };
+
+    fetchIncomingInvitations();
+  }, [isLoaded, isSignedIn, getToken]);
+
+  useEffect(() => {
+    const handleMeetingInvitation = (invitation: {
+      id: number;
+      meetingId: string;
+      meetingTitle: string;
+      inviter: {
+        id: string;
+        name: string;
+      };
+      expiresAt: string;
+    }) => {
+
+      const newInvitation: MeetingInvitation = {
+        id: invitation.id,
+        status: "pending",
+        meeting_id: invitation.meetingId,
+        meeting_title: invitation.meetingTitle,
+        inviter_id: invitation.inviter.id,
+        inviter_name: invitation.inviter.name,
+        inviter_image: null,
+        created_at: new Date().toISOString(),
+        expires_at: invitation.expiresAt
+      };
+
+      setInvitations(prev => {
+        // Prevent duplicate invitations.
+        if (prev.some(inv => inv.id === newInvitation.id)) {
+          return prev;
+        }
+
+        return [newInvitation, ...prev];
+      });
+
+      toast.success("You have received a meeting invitation!");
+    };
+
+    socket.on("meeting-invitation", handleMeetingInvitation);
+
+    return () => {
+      socket.off("meeting-invitation", handleMeetingInvitation);
+    };
+
+  }, []);
 
   if (!user) return null;
 
@@ -118,8 +186,13 @@ const Dashboard = () => {
   };
 
   return (
-    <div className="flex-1 max-w-7xl w-full mx-auto p-6 md:p-12 flex flex-col justify-center">
+    <div className="relative flex-1 max-w-7xl w-full mx-auto p-6 md:p-12 flex flex-col justify-center">
+      {invitations.length > 0 && (
+        <InvitationList invitations={invitations} setInvitations={setInvitations} />
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+
         {/* Left colum - actions */}
         <div className="lg:col-span-7 space-y-8">
           <div className="space-y-3">

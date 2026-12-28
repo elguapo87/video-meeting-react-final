@@ -33,26 +33,29 @@ const ControlBar = ({
 
     return (
         <footer
-            className='w-full bg-white/90 backdrop-blur-md border-t border-slate-200/80 px-6 py-4
-                flex items-center justify-between z-40 shadow-lg shadow-slate-200/50'
+            className={`w-full bg-white/90 backdrop-blur-md border-t border-slate-200/80 px-6 py-4
+                flex items-center z-40 shadow-lg shadow-slate-200/50
+                ${isHost ? "justify-between" : "justify-center"}`}
         >
             {/* Left info / Copy link */}
-            <div className='hidden sm:flex items-center gap-3'>
-                <span className='text-xs font-medium text-slate-600 font-mono tracking-wider'>Id: {roomId}</span>
-                <button
-                    onClick={copyMeetingId}
-                    className='p-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300
+            {isHost && (
+                <div className='hidden sm:flex items-center gap-3'>
+                    <span className='text-xs font-medium text-slate-600 font-mono tracking-wider'>Id: {roomId}</span>
+                    <button
+                        onClick={copyMeetingId}
+                        className='p-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300
                         text-slate-700 hover:text-slate-900 flex items-center gap-1.5 text-xs
                         font-medium cursor-pointer transition-all'
-                >
-                    {copied ? (
-                        <CheckIcon className='w-3.5 h-3.5 text-emerald-600' />
-                    ) : (
-                        <CopyIcon className='w-3.5 h-3.5' />
-                    )}
-                    <span>{copied ? "Copied" : "Copy Link"}</span>
-                </button>
-            </div>
+                    >
+                        {copied ? (
+                            <CheckIcon className='w-3.5 h-3.5 text-emerald-600' />
+                        ) : (
+                            <CopyIcon className='w-3.5 h-3.5' />
+                        )}
+                        <span>{copied ? "Copied" : "Copy Link"}</span>
+                    </button>
+                </div>
+            )}
 
             {/* Center controls */}
             <div className='flex items-center gap-3 mx-auto sm:mx-0'>

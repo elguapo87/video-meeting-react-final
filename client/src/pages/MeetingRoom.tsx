@@ -136,7 +136,7 @@ const MeetingRoom = () => {
         <div className=" relative flex max-md:flex-col items-center gap-3">
           <div className="flex items-center gap-3">
             <h2 className="text-base font-semibold text-slate-900 tracking-tight">
-              {meeting?.title} ({meetingId})
+              {meeting?.title} {isHost && (meetingId)}
             </h2>
             <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
           </div>

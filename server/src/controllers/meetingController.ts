@@ -689,3 +689,182 @@ export const sendMeetingInvitation = async (req: Request, res: Response): Promis
         });
     }
 };
+
+export const getPendingInvitations = async (req: Request, res: Response): Promise<void> => {
+    try {
+        const userId = req.user?.id;
+
+        if (!userId) {
+            res.status(401).json({ error: "Unauthorized" });
+            return;
+        }
+
+        // Mark expired invitations and invitations for ended meetings.
+        await sql`
+            UPDATE meeting_invitations mi
+            SET status = 'expired'
+            WHERE mi.invitee_id = ${userId}
+              AND mi.status = 'pending'
+              AND (
+                  mi.expires_at <= NOW()
+                  OR EXISTS (
+                      SELECT 1
+                      FROM meetings m
+                      WHERE m.id = mi.meeting_id
+                        AND m.status = 'ended'
+                  )
+              )
+        `;
+
+        // Retrieve the user's remaining pending invitations.
+        const invitations = await sql`
+            SELECT
+                mi.id,
+                mi.status,
+                mi.created_at,
+                mi.expires_at,
+                m.meeting_id,
+                m.title AS meeting_title,
+                u.id AS inviter_id,
+                u.name AS inviter_name,
+                u.image AS inviter_image
+            FROM meeting_invitations mi
+            JOIN meetings m
+                ON m.id = mi.meeting_id
+            JOIN users u
+                ON u.id = mi.inviter_id
+            WHERE mi.invitee_id = ${userId}
+              AND mi.status = 'pending'
+              AND mi.expires_at > NOW()
+              AND m.status = 'active'
+            ORDER BY mi.created_at DESC
+        `;
+
+        res.status(200).json({ invitations });
+
+    } catch (error) {
+        console.error("Error fetching pending invitations:", error);
+
+        res.status(500).json({
+            error: "Failed to fetch pending invitations"
+        });
+    }
+};
+
+export const acceptMeetingInvitation = async (req: Request, res: Response): Promise<void> => {
+    try {
+        const { invitationId } = req.params;
+
+        const inviteeId = req.user?.id;
+
+        // Check authentication
+        if (!inviteeId) {
+            res.status(401).json({ error: "Unauthorized" });
+            return;
+        }
+
+        // Validate invitation ID
+        const parsedInvitationId = Number(invitationId);
+
+        if (!Number.isInteger(parsedInvitationId) || parsedInvitationId <= 0) {
+            res.status(400).json({ error: "Invalid invitation ID" });
+            return;
+        }
+
+        // Accept invitation only if all conditions are satisfied
+        const acceptedInvitation = await sql`
+            UPDATE meeting_invitations AS mi
+            SET status = 'accepted'
+            FROM meetings AS m
+            WHERE mi.id = ${parsedInvitationId}
+                AND mi.meeting_id = m.id
+                AND mi.invitee_id = ${inviteeId}
+                AND mi.status = 'pending'
+                AND mi.expires_at > NOW()
+                AND m.status = 'active'
+            RETURNING
+                mi.id,
+                mi.status,
+                m.meeting_id,
+                m.title;
+        `;
+
+        if (acceptedInvitation.length === 0) {
+            res.status(400).json({
+                error: "This invitation is no longer available or has expired."
+            });
+            return;
+        }
+
+        const invitation = acceptedInvitation[0];
+
+        res.status(200).json({
+            message: "Meeting invitation accepted successfully",
+            meetingId: invitation.meeting_id
+        });
+
+    } catch (error) {
+        console.error("Error accepting meeting invitation:", error);
+        res.status(500).json({ error: "Failed to accept meeting invitation" });
+    }
+};
+
+// Decline meeting invitation
+export const declineMeetingInvitation = async (req: Request, res: Response): Promise<void> => {
+    try {
+        const { invitationId } = req.params;
+        const inviteeId = req.user?.id;
+
+        if (!inviteeId) {
+            res.status(401).json({ error: "Unauthorized" });
+            return;
+        }
+
+        const parsedInvitationId = Number(invitationId);
+
+        if (!Number.isInteger(parsedInvitationId) || parsedInvitationId <= 0) {
+            res.status(400).json({ error: "Invalid invitation ID" });
+            return;
+        }
+
+        const declinedInvitation = await sql`
+            UPDATE meeting_invitations AS mi
+            SET status = 'declined'
+            FROM meetings AS m
+            WHERE mi.id = ${parsedInvitationId}
+                AND mi.meeting_id = m.id
+                AND mi.invitee_id = ${inviteeId}
+                AND mi.status = 'pending'
+                AND mi.expires_at > NOW()
+            RETURNING
+                mi.id,
+                mi.inviter_id,
+                mi.invitee_id,
+                m.meeting_id;
+        `;
+
+        if (declinedInvitation.length === 0) {
+            res.status(400).json({ error: "This invitation is no longer available or has expired." });
+            return;
+        }
+
+        const invitation = declinedInvitation[0];
+
+        const io = req.app.get("io") as MeetingServer;
+
+        io.to(`user:${invitation.inviter_id}`).emit("invitation-declined", {
+            id: invitation.id,
+            meetingId: invitation.meeting_id,
+            inviteeId: invitation.invitee_id,
+            status: "declined"
+        });
+
+        res.status(200).json({
+            message: "Meeting invitation declined successfully"
+        });
+
+    } catch (error) {
+        console.error("Error declining meeting invitation:", error);
+        res.status(500).json({ error: "Failed to decline meeting invitation" });
+    }
+};

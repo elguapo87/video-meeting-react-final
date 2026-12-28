@@ -1,4 +1,4 @@
-import { ArrowDownIcon, ArrowUpIcon, UserIcon } from 'lucide-react'
+import { ArrowDownIcon, UserIcon } from 'lucide-react'
 import type { InvitePanelProps, MeetingUser } from '../../types/types'
 import { useContext, useEffect, useState } from 'react';
 import { useAuth } from '@clerk/react';
@@ -73,6 +73,32 @@ const InvitePanel = ({
         };
     }, [meetingId])
 
+    useEffect(() => {
+        const handleInvitationDeclined = (invitation: {
+            id: number;
+            meetingId: string;
+            inviteeId: string;
+            status: "declined";
+        }) => {
+            // Only update users for this meeting.
+            if (invitation.meetingId !== meetingId) return;
+
+            setUsers((prev) => 
+                prev.map((user) => 
+                    user.id === invitation.inviteeId
+                        ? {...user, invitation_status: "available"}
+                        : user
+                )
+            );
+        };
+
+        socket.on("invitation-declined", handleInvitationDeclined);
+
+        return () => {
+            socket.off("invitation-declined", handleInvitationDeclined);
+        }
+    }, [meetingId]);
+
     const formattedUsers = users.filter((user) => !participants.some((p) => p.userId === user.id)).map((user) => ({
         ...user,
         status: onlineUsers.includes(user.id!)
@@ -95,12 +121,12 @@ const InvitePanel = ({
         <div>
             {isHost && onlineUsers.length > 0 && (
                 <div onClick={() => setIsInviteOpen(prev => !prev)}>
-                    {isInviteOpen ? (
-                        <ArrowDownIcon size={20} className="cursor-pointer" />
-
-                    ) : (
-                        <ArrowUpIcon size={20} className="cursor-pointer" />
-                    )}
+                    <ArrowDownIcon
+                        size={20}
+                        className={`cursor-pointer ${isInviteOpen
+                            ? "rotate-180 ease-in-out transition-all duration-200"
+                            : "rotate-360 ease-in-out transition-all duration-200"}`}
+                    />
                 </div>
             )}
 
@@ -123,17 +149,6 @@ const InvitePanel = ({
                                 </div>
                             </div>
 
-                            {/* <button
-                                onClick={() => handleInvite(user)}
-                                className={`text-sm rounded-full
-                                    border-none outline-none 
-                                    ${user.status === "online"
-                                        ? "bg-green-500 px-2 py-1 font-semibold cursor-pointer text-stone-50"
-                                        : "bg-slate-300 px-1 py-0.5 text-stone-100"}`}
-                            >
-                                {user.status === "online" ? "Online" : "Offline"}
-                            </button> */}
-
                             <button onClick={() => handleInvite(user)} disabled={user.invitation_status === "pending"}>
                                 {user.invitation_status === "pending" ? (
                                     <span className="rounded-full bg-yellow-100 px-2 py-1 text-sm text-yellow-700">
@@ -143,8 +158,8 @@ const InvitePanel = ({
                                     <span
                                         className={`rounded-full px-2 py-1 text-sm 
                                             cursor-pointer ${user.status === "online"
-                                            ? "bg-green-100 text-green-700"
-                                            : "bg-slate-100 text-slate-600"
+                                                ? "bg-green-100 text-green-700"
+                                                : "bg-slate-100 text-slate-600"
                                             }`}
                                     >
                                         {user.status}

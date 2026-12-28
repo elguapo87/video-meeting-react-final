@@ -93,6 +93,13 @@ export interface ServerToClientEvents {
         status: "pending";
     }) => void;
 
+    "invitation-declined": (invitation: {
+        id: number;
+        meetingId: string;
+        inviteeId: string;
+        status: "declined";
+    }) => void;
+
     "online-users": (userIds: string[]) => void;
     "user-online": (data: { userId: string }) => void;
     "user-offline": (data: { userId: string }) => void;
