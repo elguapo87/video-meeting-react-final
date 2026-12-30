@@ -81,14 +81,15 @@ const InvitationList = ({ invitations, setInvitations }: DashboardProps) => {
           <div className="flex justify-end gap-2">
             <button
               onClick={() => declineInvitation(inv.id)}
-              className="px-3 py-2 text-sm rounded-lg bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600"
+              className="px-3 py-2 text-sm rounded-lg bg-gray-200 hover:bg-gray-300 dark:bg-gray-700
+                 dark:hover:bg-gray-600 cursor-pointer"
             >
               Decline
             </button>
 
             <button
               onClick={() => acceptInvitation(inv.id)}
-              className="px-3 py-2 text-sm rounded-lg bg-blue-600 hover:bg-blue-700 text-white"
+              className="px-3 py-2 text-sm rounded-lg bg-blue-600 hover:bg-blue-700 text-white cursor-pointer"
             >
               Accept
             </button>
