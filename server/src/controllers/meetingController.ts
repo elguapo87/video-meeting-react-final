@@ -8,7 +8,7 @@ type MeetingServer = Server<
     ServerToClientEvents
 >;
 
-const MONTHLY_MEETING_LIMIT = 20;
+const MONTHLY_MEETING_LIMIT = 10;
 
 const generatedMeetingId = () => {
     const chars = "abcdefghijklmnopqrstuvwxyz";
@@ -338,7 +338,7 @@ export const getMeetingStats = async (req: Request, res: Response): Promise<void
 
         const monthlyCount = Number(monthlyCountResult[0]?.count ?? 0);
 
-        const monthlyLimit = 20;
+        const monthlyLimit = 10;
 
         res.status(200).json({
             monthlyCount,
