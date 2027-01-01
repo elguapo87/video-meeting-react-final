@@ -182,9 +182,13 @@ export const getUserSessions = async (req: Request, res: Response): Promise<void
         const formattedMeetings = await Promise.all(
             meetings.map(async (m) => {
                 const participants = await sql`
-                    SELECT mp.*, u.email FROM meeting_participants mp
+                    SELECT DISTINCT ON (mp.user_id)
+                        mp.*,
+                        u.email
+                    FROM meeting_participants mp
                     LEFT JOIN users u ON mp.user_id = u.id
                     WHERE mp.meeting_id = ${m.id}
+                    ORDER BY mp.user_id, mp.joined_at DESC
                 `;
 
                 const messages = await sql`
@@ -265,10 +269,13 @@ export const getSessionDetails = async (req: Request, res: Response): Promise<vo
         }
 
         const participants = await sql`
-            SELECT mp.*, u.email
+            SELECT DISTINCT ON (mp.user_id)
+                mp.*,
+                u.email
             FROM meeting_participants mp
             LEFT JOIN users u ON mp.user_id = u.id
             WHERE mp.meeting_id = ${meeting.id}
+            ORDER BY mp.user_id, mp.joined_at DESC
         `;
 
         const messages = await sql`
