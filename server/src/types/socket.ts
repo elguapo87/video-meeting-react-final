@@ -82,6 +82,7 @@ export interface ServerToClientEvents {
         inviter: {
             id: string;
             name: string;
+            image: string | null;
         };
         expiresAt: string;
     }) => void;

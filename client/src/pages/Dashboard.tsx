@@ -90,6 +90,7 @@ const Dashboard = () => {
       inviter: {
         id: string;
         name: string;
+        image: string | null;
       };
       expiresAt: string;
     }) => {
@@ -101,7 +102,7 @@ const Dashboard = () => {
         meeting_title: invitation.meetingTitle,
         inviter_id: invitation.inviter.id,
         inviter_name: invitation.inviter.name,
-        inviter_image: null,
+        inviter_image: invitation.inviter.image,
         created_at: new Date().toISOString(),
         expires_at: invitation.expiresAt
       };

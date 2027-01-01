@@ -524,8 +524,6 @@ export const getUsers = async (req: Request, res: Response): Promise<void> => {
     }
 };
 
-
-
 export const sendMeetingInvitation = async (req: Request, res: Response): Promise<void> => {
     try {
         const inviterId = req.user?.id;
@@ -546,7 +544,15 @@ export const sendMeetingInvitation = async (req: Request, res: Response): Promis
 
         // 1. Find the meeting using its public meeting ID.
         const meetings = await sql`
-            SELECT m.id, m.meeting_id, m.title, m.host_id, m.status, u.name AS host_name FROM meetings m
+            SELECT
+                m.id,
+                m.meeting_id,
+                m.title,
+                m.host_id,
+                m.status,
+                u.name AS host_name,
+                u.image AS host_image
+            FROM meetings m
             JOIN users u ON u.id = m.host_id
             WHERE m.meeting_id = ${meetingId}
         `;
@@ -644,7 +650,8 @@ export const sendMeetingInvitation = async (req: Request, res: Response): Promis
             meetingTitle: meeting.title,
             inviter: {
                 id: inviterId,
-                name: meeting.host_name
+                name: meeting.host_name,
+                image: meeting.host_image
             },
             expiresAt: invitation.expires_at
         });
