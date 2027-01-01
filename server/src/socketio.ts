@@ -384,7 +384,6 @@ export function setupSocketIO(io: MeetingServer): void {
         });
 
         // DISCONNECT
-        // DISCONNECT
         socket.on("disconnect", () => {
             // Clean up meeting participation.
             void leaveCurrentRoom();

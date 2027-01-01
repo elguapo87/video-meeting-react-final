@@ -22,18 +22,24 @@ const MeetingRoom = () => {
 
   const { user } = useUser();
 
+  const userId = user?.id;
+  const fullName = user?.fullName;
+  const firstName = user?.firstName;
+  const email = user?.primaryEmailAddress?.emailAddress;
+  const image = user?.imageUrl;
+
   const { getToken } = useAuth();
 
   const userData = useMemo(() => {
-    if (!user) return null;
+    if (!userId) return null;
 
     return {
-      id: user.id,
-      name: user.fullName || user.firstName || user.primaryEmailAddress?.emailAddress?.split("@")[0] || "user",
-      email: user.primaryEmailAddress?.emailAddress || "",
-      image: user.imageUrl || ""
+      id: userId,
+      name: fullName || firstName || email?.split("@")[0] || "user",
+      email: email || "",
+      image: image || ""
     };
-  }, [user]);
+  }, [userId, fullName, firstName, email, image]);
 
   const [meeting, setMeeting] = useState<Meeting | null>(null);
   const [loadingMeeting, setLoadingMeeting] = useState(true);

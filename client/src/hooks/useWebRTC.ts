@@ -423,7 +423,7 @@ const useWebRTC = ({ roomId, user, onMeetingEnded, enabled = true }: WebRTCProps
             socket.off("disconnect", handleSocketDisconnect);
             socket.off("connect", handleConnect);
         };
-    }, [roomId, user, enabled, createPeerConnection, initLocalStream, onMeetingEnded,]);
+    }, [roomId, user, enabled, createPeerConnection, initLocalStream, onMeetingEnded]);
 
     const toggleAudio = () => {
         if (localStreamRef.current) {
