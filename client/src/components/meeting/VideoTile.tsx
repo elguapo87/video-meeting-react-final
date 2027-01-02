@@ -2,7 +2,14 @@ import { useEffect, useRef } from "react"
 import type { VideoTileProps } from "../../types/types"
 import { MicOffIcon, UserIcon, VideoOffIcon } from "lucide-react";
 
-const VideoTile = ({ stream, name, isLocal = false, audioEnabled = true, videoEnabled = true }: VideoTileProps) => {
+const VideoTile = ({ 
+    stream,
+    name,
+    image, 
+    isLocal = false, 
+    audioEnabled = true, 
+    videoEnabled = true 
+}: VideoTileProps) => {
     const videoRef = useRef<HTMLVideoElement | null>(null);
 
     useEffect(() => {
@@ -35,7 +42,15 @@ const VideoTile = ({ stream, name, isLocal = false, audioEnabled = true, videoEn
                             flex items-center justify-center text-indigo-300 text-2xl font-bold
                             uppercase shadow-inner"
                     >
-                        {name ? name.charAt(0) : <UserIcon className="w-8 h-8" />}
+                        {image ? (
+                            <img 
+                                src={image} 
+                                alt={`${name}'s profile`} 
+                                className="w-20 h-20 rounded-full object-cover border border-primary-border" 
+                            />
+                        ) : (
+                            <UserIcon className="w-8 h-8" />
+                        )}
                     </div>
                     <span
                         className="text-xs font-semibold px-3 py-1 rounded-full bg-slate-800/90 text-slate-300

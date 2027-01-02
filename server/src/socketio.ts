@@ -157,8 +157,15 @@ export function setupSocketIO(io: MeetingServer): void {
                 }
 
                 // Identify participant
-                // const userId = user?.id ?? null;
                 const userId = socket.data.userId;
+
+                const users = userId
+                    ? await sql`
+                        SELECT name, image
+                        FROM users
+                        WHERE id = ${userId}
+                    `
+                    : [];
 
                 // const isHost = Boolean(userId && meeting.host_id === userId);
                 const isHost = meeting.host_id === userId;
@@ -166,7 +173,8 @@ export function setupSocketIO(io: MeetingServer): void {
                 const participant: Participant = {
                     socketId: socket.id,
                     userId: userId ?? undefined,
-                    userName: user?.name || "Anonymous",
+                    userName: users[0]?.name || user?.name || "Anonymous",
+                    userImage: users[0]?.image ?? null,
                     isHost,
                     audioEnabled,
                     videoEnabled

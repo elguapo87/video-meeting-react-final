@@ -37,6 +37,7 @@ export type VideoGridProps = {
 export type VideoTileProps = {
     stream: MediaStream | null;
     name: string;
+    image: string | null;
     isLocal: boolean;
     audioEnabled: boolean;
     videoEnabled: boolean;
@@ -152,6 +153,7 @@ export type Participant = {
     socketId: string;
     userId?: string;
     userName: string;
+    userImage: string | null;
     isHost: boolean;
     audioEnabled: boolean;
     videoEnabled: boolean;

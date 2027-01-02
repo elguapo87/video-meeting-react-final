@@ -7,6 +7,7 @@ export interface Participant {
     socketId: string;
     userId?: string;
     userName: string;
+    userImage: string | null;
     isHost: boolean;
     audioEnabled: boolean;
     videoEnabled: boolean;

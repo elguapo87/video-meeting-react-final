@@ -24,6 +24,7 @@ const VideoGrid = ({ localStream, localUser, remoteUsers, audioEnabled, videoEna
                 <VideoTile 
                     stream={localStream}
                     name={localUser?.name || "You"}
+                    image={localUser?.image}
                     isLocal={true}
                     audioEnabled={audioEnabled}
                     videoEnabled={videoEnabled}
@@ -35,6 +36,7 @@ const VideoGrid = ({ localStream, localUser, remoteUsers, audioEnabled, videoEna
                         key={remote.socketId}
                         stream={remote.stream}
                         name={remote.userName}
+                        image={localUser?.image}
                         isLocal={false}
                         audioEnabled={remote.audioEnabled}
                         videoEnabled={remote.videoEnabled}

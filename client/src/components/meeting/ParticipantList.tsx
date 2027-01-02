@@ -16,6 +16,7 @@ const ParticipantList = ({
         socketId: "local",
         userId: localUser?.id,
         userName: `${localUser?.name || "You"} (You)`,
+        userImage: localUser?.image || null,
         audioEnabled: localAudio,
         videoEnabled: localVideo,
         isLocal: true
@@ -52,12 +53,20 @@ const ParticipantList = ({
                                 border border-slate-200 shadow-xs"
                         >
                             <div className="flex items-center gap-3">
-                                <div
-                                    className="w-9 h-9 rounded-full bg-primary-light border border-primary-border
-                                        text-primary font-bold flex items-center justify-center text-sm shadow-xs"
-                                >
-                                    {p.userName.charAt(0).toUpperCase()}
-                                </div>
+                                {p.userImage ? (
+                                    <img
+                                        src={p.userImage}
+                                        alt={`${p.userName}'s profile`}
+                                        className="w-9 h-9 rounded-full object-cover border border-primary-border"
+                                    />
+                                ) : (
+                                    <div
+                                        className="w-9 h-9 rounded-full bg-primary-light border border-primary-border
+                                                text-primary font-bold flex items-center justify-center text-sm shadow-xs"
+                                    >
+                                        {p.userName.charAt(0).toUpperCase()}
+                                    </div>
+                                )}
 
                                 <div className="flex flex-col">
                                     <span
